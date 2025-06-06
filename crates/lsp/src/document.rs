@@ -2,6 +2,7 @@
 //!
 //! This module handles storing and updating open documents.
 
+use analysis::analyze_stack_comments;
 use ast::Program;
 use parser::Parser;
 use ropey::Rope;
@@ -70,9 +71,38 @@ impl Document {
     fn reparse(&mut self) {
         self.diagnostics.clear();
 
-        let parser = Parser::new(&self.text());
+        let text = self.text();
+        let parser = Parser::new(&text);
         match parser.parse() {
             Ok(ast) => {
+                // Run stack comment analysis
+                let stack_result = analyze_stack_comments(&ast, &text);
+
+                // Convert stack errors to diagnostics
+                for error in stack_result.errors {
+                    let position = self.position_from_offset(error.position);
+                    let diagnostic = Diagnostic {
+                        range: Range {
+                            start: position,
+                            end: Position {
+                                line: position.line,
+                                character: position.character + 20, // Approximate range
+                            },
+                        },
+                        severity: Some(DiagnosticSeverity::WARNING),
+                        code: Some(tower_lsp::lsp_types::NumberOrString::String(
+                            "stack-comment".to_string(),
+                        )),
+                        code_description: None,
+                        source: Some("evm-asm".to_string()),
+                        message: error.message,
+                        related_information: None,
+                        tags: None,
+                        data: None,
+                    };
+                    self.diagnostics.push(diagnostic);
+                }
+
                 self.ast = Some(ast);
             }
             Err(e) => {

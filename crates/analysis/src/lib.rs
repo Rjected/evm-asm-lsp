@@ -10,7 +10,12 @@ use ast::*;
 use evm::{is_opcode_valid_in_fork, Fork};
 
 pub mod evaluator;
+pub mod macro_analysis;
+pub mod stack_analysis;
+
 pub use evaluator::{evaluate_constants, ExpressionEvaluator, Value};
+pub use macro_analysis::{analyze_macros, get_macro_stack_effect, MacroInfo, MacroStackEffect};
+pub use stack_analysis::{analyze_stack_comments, StackAnalysisResult, StackError};
 
 /// Symbol information
 #[derive(Debug, Clone)]
