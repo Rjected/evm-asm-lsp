@@ -1,0 +1,19 @@
+[package]
+name = "evm-asm-lsp-server"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "evm-asm-lsp"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+evm-asm-lsp = { path = "../evm-asm-lsp" }
+
+[dev-dependencies]
+serde_json = { workspace = true }

@@ -1,0 +1,70 @@
+;;; Example EVM Assembly file to demonstrate LSP features
+
+#pragma target "cancun"
+
+;;; Constants
+#define OWNER_SLOT = 0
+#define BALANCE_SLOT = 1
+
+;;; Check if caller is owner
+#define %require_owner {
+    caller           ; [caller]
+    push OWNER_SLOT  ; [slot, caller]
+    sload            ; [owner, caller]
+    eq               ; [is_owner]
+    jumpi @ok        ; []
+
+    push 0           ; [0]
+    push 0           ; [0, 0]
+    revert           ; []
+
+  ok:
+    jumpdest
+}
+
+;;; Main contract entry point
+main:
+    ; Load function selector
+    push 0           ; [0]
+    calldataload     ; [selector]
+    push 0xe0        ; [0xe0, selector]
+    shr              ; [selector >> 0xe0]
+
+    ; Check for transfer function
+    push .selector("transfer(address,uint256)")
+    eq
+    jumpi @transfer
+
+    ; Check for balance function
+    push .selector("balanceOf(address)")
+    eq
+    jumpi @balance_of
+
+    ; Invalid function selector
+    push 0
+    push 0
+    revert
+
+transfer:
+    %require_owner   ; Check caller is owner
+
+    ; Implementation here...
+    stop
+
+balance_of:
+    ; Load address from calldata
+    push 4
+    calldataload
+
+    ; Load balance from storage
+    push BALANCE_SLOT
+    sload
+
+    ; Return balance
+    push 0
+    mstore
+    push 32
+    push 0
+    return
+
+.end:

@@ -1,0 +1,120 @@
+;;; Demo file showing documentation comments in hover
+;;; 
+;;; Use ;;; for documentation comments that will appear in hover tooltips
+
+#pragma target "shanghai"
+
+;;; Storage slot for the contract owner address
+;;; This is used for access control throughout the contract
+#define OWNER_SLOT = 0
+
+;;; Storage slot for balance mapping
+;;; Maps addresses to their token balances
+#define BALANCE_SLOT = 1
+
+;;; Minimum balance required for withdrawals
+;;; Set to 1 million units to prevent dust withdrawals
+#define MIN_BALANCE = 1000000
+
+;;; Fee percentage charged on withdrawals
+;;; 3% = 300 basis points
+#define FEE_PERCENTAGE = 3
+
+;;; Maximum allowed transfer amount
+;;; Prevents large transfers that could destabilize the system
+#define MAX_TRANSFER = 1000000000
+
+;;; Ensures the caller is the contract owner
+;;; Reverts if the caller is not authorized
+#define %require_owner {
+    caller                  ; Get msg.sender
+    push OWNER_SLOT        ; Storage slot for owner
+    sload                  ; Load owner address
+    eq                     ; Check equality
+    jumpi @authorized      ; Jump if authorized
+    
+    ; Not authorized - revert
+    push 0x00
+    push 0x00
+    revert
+    
+  authorized:
+    jumpdest
+}
+
+;;; Safely subtracts two values
+;;; Reverts on underflow to prevent wrapping
+#define %safe_sub(a, b) {
+    dup2                ; [b, a, b]
+    dup2                ; [a, b, a, b]
+    lt                  ; [a < b, a, b]
+    jumpi @underflow
+    sub                 ; [a - b]
+    jump @done
+    
+  underflow:
+    push 0x00
+    push 0x00
+    revert
+    
+  done:
+}
+
+;;; Main entry point for the contract
+;;; Routes calls to the appropriate function based on selector
+main:
+    ; Load function selector
+    push 0
+    calldataload
+    push 0xe0
+    shr
+    
+    ; Check for transfer function
+    dup1
+    push .selector("transfer(address,uint256)")
+    eq
+    jumpi @transfer
+    
+    ; Invalid function
+    push 0
+    push 0
+    revert
+
+;;; Transfer tokens from sender to recipient
+;;; Requires owner authorization
+;;; @param recipient The address to transfer tokens to
+;;; @param amount The amount of tokens to transfer
+transfer:
+    %require_owner      ; Only owner can transfer
+    
+    ; Load arguments
+    push 4
+    calldataload        ; [recipient]
+    push 36
+    calldataload        ; [amount, recipient]
+    
+    ; Check amount doesn't exceed maximum
+    dup1
+    push MAX_TRANSFER   ; Hover to see: "Maximum allowed transfer amount"
+    gt
+    jumpi @too_large
+    
+    ; Continue with transfer...
+    stop
+    
+  too_large:
+    push 0
+    push 0
+    revert
+
+;;; Deployment section
+;;; This label marks the start of deployment-specific code
+.deploy:
+    ; Deployment logic here
+    stop
+
+;;; Runtime section  
+;;; Contains the main contract logic that runs after deployment
+.runtime:
+    ; Jump to main entry point
+    jump @main

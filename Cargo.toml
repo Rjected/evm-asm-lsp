@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/evm-asm-ast",
+    "crates/evm-asm-lexer", 
+    "crates/evm-asm-parser",
+    "crates/evm-asm-evm",
+    "crates/evm-asm-analysis",
+    "crates/evm-asm-lsp",
+    "crates/evm-asm-lsp-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Your Name <your.email@example.com>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/yourusername/evm-asm-lsp"
+
+[workspace.dependencies]
+# Common dependencies used across multiple crates
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+tower-lsp = "0.20"
+tokio = { version = "1", features = ["full"] }
+ropey = "1.6"
+dashmap = "5.5"
+logos = "0.14"

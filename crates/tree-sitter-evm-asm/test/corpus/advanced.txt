@@ -1,0 +1,143 @@
+================================================================================
+Comments and directives
+================================================================================
+
+; This is a comment
+#pragma target "cancun"
+#include "helpers.eas"
+
+; Another comment
+main:
+    stop
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (statement
+    (directive
+      (pragma_directive
+        (identifier)
+        (string))))
+  (statement
+    (directive
+      (include_directive
+        (string))))
+  (comment)
+  (statement
+    (label
+      (identifier)))
+  (statement
+    (instruction
+      (opcode))))
+
+================================================================================
+Built-in functions
+================================================================================
+
+push .selector("transfer(address,uint256)")
+push .keccak256("hello")
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (push_instruction
+      argument: (expression
+        (function_call
+          function: (identifier)
+          (expression
+            (string))))))
+  (statement
+    (push_instruction
+      argument: (expression
+        (function_call
+          function: (identifier)
+          (expression
+            (string)))))))
+
+================================================================================
+Parameterized macros
+================================================================================
+
+#define %add_two(a, b) {
+    push $a
+    push $b
+    add
+}
+
+main:
+    %add_two(0x01, 0x02)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (macro_definition
+      (instruction_macro
+        name: (identifier)
+        params: (parameter_list
+          (identifier)
+          (identifier))
+        body: (statement
+          (push_instruction
+            argument: (expression
+              (parameter_ref
+                (identifier)))))
+        body: (statement
+          (push_instruction
+            argument: (expression
+              (parameter_ref
+                (identifier)))))
+        body: (statement
+          (instruction
+            (opcode))))))
+  (statement
+    (label
+      name: (identifier)))
+  (statement
+    (macro_invocation
+      name: (identifier)
+      args: (argument_list
+        (expression
+          (number))
+        (expression
+          (number))))))
+
+================================================================================
+Binary expressions
+================================================================================
+
+#define BASE_FEE = 100
+#define TOTAL = BASE_FEE + 50
+#define MASK = 0xff << 8
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (macro_definition
+      (expression_macro
+        (identifier)
+        (expression
+          (number)))))
+  (statement
+    (macro_definition
+      (expression_macro
+        (identifier)
+        (expression
+          (binary_expression
+            (expression
+              (identifier))
+            (expression
+              (number)))))))
+  (statement
+    (macro_definition
+      (expression_macro
+        (identifier)
+        (expression
+          (binary_expression
+            (expression
+              (number))
+            (expression
+              (number))))))))

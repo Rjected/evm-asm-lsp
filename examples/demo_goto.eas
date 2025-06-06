@@ -1,0 +1,151 @@
+;;; Demo file to test go-to-definition and find-references
+;;;
+;;; Instructions:
+;;; 1. Ctrl/Cmd + Click on any symbol reference to jump to its definition
+;;; 2. Right-click on a symbol and select "Go to Definition"
+;;; 3. Right-click on a symbol and select "Find All References"
+
+#pragma target "shanghai"
+
+;;; Constants - try go-to-definition on any usage below
+#define OWNER_SLOT = 0
+#define BALANCE_SLOT = 1
+#define FEE_RATE = 300  ; 3% = 300 basis points
+#define MAX_UINT256 = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+
+;;; Helper macro for safe math
+#define %safe_sub(a, b) {
+    ; %safe_sub - ensures a >= b before subtraction
+    dup2                ; [b, a, b]
+    dup2                ; [a, b, a, b]
+    lt                  ; [a < b, a, b]
+    jumpi @revert_underflow
+    sub                 ; [a - b]
+    jump @done
+    
+  revert_underflow:
+    push 0x00
+    push 0x00
+    revert
+    
+  done:
+}
+
+;;; Access control macro - try finding all references
+#define %require_owner {
+    caller              ; [msg.sender]
+    push OWNER_SLOT     ; [OWNER_SLOT, msg.sender] <- Ctrl+Click on OWNER_SLOT
+    sload               ; [owner, msg.sender]
+    eq                  ; [owner == msg.sender]
+    jumpi @authorized
+    
+    ; Not authorized
+    push 0x00
+    push 0x00
+    revert
+    
+  authorized:
+    jumpdest
+}
+
+;;; Main contract logic
+main:
+    ; Load function selector
+    push 0
+    calldataload
+    push 0xe0
+    shr
+    
+    ; Check transfer function
+    dup1
+    push .selector("transfer(address,uint256)")
+    eq
+    jumpi @transfer     ; <- Ctrl+Click to jump to transfer label
+    
+    ; Check withdraw function
+    dup1
+    push .selector("withdraw(uint256)")
+    eq
+    jumpi @withdraw     ; <- Ctrl+Click to jump to withdraw label
+    
+    ; Check setOwner function
+    push .selector("setOwner(address)")
+    eq
+    jumpi @set_owner    ; <- Ctrl+Click to jump to set_owner label
+    
+    ; Invalid function
+    push 0
+    push 0
+    revert
+
+;;; Transfer function implementation
+transfer:
+    %require_owner      ; <- Find all references to see all uses
+    
+    ; Load arguments
+    push 4
+    calldataload        ; [recipient]
+    push 36
+    calldataload        ; [amount, recipient]
+    
+    ; Load sender balance
+    caller
+    push BALANCE_SLOT   ; <- Go to definition of BALANCE_SLOT
+    sload               ; [balance, amount, recipient]
+    
+    ; Ensure sufficient balance
+    dup2                ; [amount, balance, amount, recipient]
+    dup2                ; [balance, amount, balance, amount, recipient]
+    %safe_sub(balance, amount)  ; <- Go to definition of %safe_sub
+    
+    ; Update sender balance
+    caller
+    push BALANCE_SLOT   ; <- Another reference to BALANCE_SLOT
+    sstore
+    
+    ; Update recipient balance
+    dup2                ; [recipient, amount]
+    push BALANCE_SLOT
+    sload               ; [recipient_balance, amount, recipient]
+    add                 ; [new_balance, recipient]
+    swap1               ; [recipient, new_balance]
+    push BALANCE_SLOT
+    sstore
+    
+    stop
+
+;;; Withdraw function
+withdraw:
+    %require_owner      ; <- Another reference to %require_owner
+    
+    ; Load amount
+    push 4
+    calldataload        ; [amount]
+    
+    ; Calculate fee
+    dup1                ; [amount, amount]
+    push FEE_RATE       ; <- Go to definition of FEE_RATE
+    mul
+    push 10000
+    div                 ; [fee, amount]
+    
+    ; Net amount after fee
+    dup2                ; [amount, fee, amount]
+    sub                 ; [net_amount, amount]
+    
+    ; Transfer logic here...
+    stop
+
+;;; Set new owner
+set_owner:
+    %require_owner      ; <- Third reference to %require_owner
+    
+    ; Load new owner address
+    push 4
+    calldataload        ; [new_owner]
+    
+    ; Store new owner
+    push OWNER_SLOT     ; <- Another reference to OWNER_SLOT
+    sstore
+    
+    stop

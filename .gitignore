@@ -1,0 +1,24 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Tree-sitter
+node_modules/
+build/
+*.so
+*.dylib
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test outputs
+*.log
+*.tmp

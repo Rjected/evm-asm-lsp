@@ -1,0 +1,12 @@
+[package]
+name = "evm-asm-parser"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+evm-asm-ast = { path = "../evm-asm-ast" }
+evm-asm-lexer = { path = "../evm-asm-lexer" }
+evm-asm-evm = { path = "../evm-asm-evm" }

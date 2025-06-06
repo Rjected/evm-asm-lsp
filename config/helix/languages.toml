@@ -1,0 +1,18 @@
+# Helix configuration for EVM Assembly
+# Add this to ~/.config/helix/languages.toml
+
+[[language]]
+name = "evmasm"
+scope = "source.evmasm"
+injection-regex = "evmasm"
+file-types = ["eas", "evm", "evmasm"]
+comment-token = ";"
+indent = { tab-width = 4, unit = "    " }
+language-server = { command = "evm-asm-lsp" }
+
+[[grammar]]
+name = "evmasm"
+# Use local path for development
+source = { path = "~/projects/evm-asm-lsp/crates/tree-sitter-evm-asm" }
+# Or if published:
+# source = { git = "https://github.com/yourusername/evm-asm-lsp", rev = "main", subpath = "crates/tree-sitter-evm-asm" }

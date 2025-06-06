@@ -1,0 +1,10 @@
+[package]
+name = "evm-asm-evm"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+once_cell = "1.19"

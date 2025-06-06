@@ -1,0 +1,113 @@
+; EVM Assembly example demonstrating syntax highlighting
+#pragma target "cancun"
+#include "constants.eas"
+
+; Expression macros
+#define OWNER_SLOT = 0x00
+#define MAX_SUPPLY = 1000000
+#define FEE = MAX_SUPPLY * 10 / 100
+
+; Instruction macro with parameters
+#define %require_owner {
+    caller                  ; Get msg.sender
+    push OWNER_SLOT        ; Push owner storage slot
+    sload                  ; Load owner from storage
+    eq                     ; Compare
+    jumpi @authorized      ; Jump if equal
+    
+    ; Revert if not owner
+    push 0x08c379a0        ; Error selector
+    push 0x00
+    mstore
+    push 0x20
+    push 0x04
+    mstore
+    push 0x0d              ; "Not authorized" length
+    push 0x24
+    mstore
+    push 0x4e6f7420617574686f72697a6564  ; "Not authorized"
+    push 0x44
+    mstore
+    push 0x44
+    push 0x00
+    revert
+    
+  authorized:
+    jumpdest
+}
+
+; Parameterized macro
+#define %safe_add(a, b) {
+    push $b
+    push $a
+    add
+    dup1
+    push $a
+    lt
+    iszero
+    jumpi @no_overflow
+    push 0
+    push 0
+    revert
+  no_overflow:
+}
+
+; Main contract entry point
+main:
+    ; Check if caller is owner
+    %require_owner
+    
+    ; Load function selector
+    push 0x00
+    calldataload
+    push 0xe0
+    shr
+    
+    ; Compare selectors
+    dup1
+    push .selector("transfer(address,uint256)")
+    eq
+    jumpi @transfer
+    
+    dup1
+    push .selector("balanceOf(address)")
+    eq
+    jumpi @balance_of
+    
+    ; Invalid function selector
+    push 0
+    push 0
+    revert
+
+.transfer:
+    jumpdest
+    ; Transfer implementation
+    push 0x04
+    calldataload      ; recipient
+    push 0x24
+    calldataload      ; amount
+    
+    ; Safe math addition example
+    %safe_add(100, 200)
+    
+    stop
+
+.balance_of:
+    jumpdest
+    ; Balance query implementation
+    push 0x04
+    calldataload      ; address
+    push .keccak256("balances")
+    push 0x00
+    mstore
+    push 0x20
+    push 0x00
+    sha3              ; keccak256(address . "balances")
+    sload             ; load balance
+    
+    ; Return balance
+    push 0x00
+    mstore
+    push 0x20
+    push 0x00
+    return

@@ -1,0 +1,37 @@
+{
+  "name": "tree-sitter-evm-asm",
+  "version": "0.1.0",
+  "description": "Tree-sitter grammar for EVM Assembly (geas syntax)",
+  "main": "bindings/node",
+  "scripts": {
+    "test": "tree-sitter test",
+    "generate": "tree-sitter generate"
+  },
+  "keywords": [
+    "tree-sitter",
+    "evm",
+    "assembly",
+    "ethereum",
+    "geas"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "tree-sitter": [
+    {
+      "scope": "source.evmasm",
+      "file-types": [
+        "eas",
+        "evmasm"
+      ],
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm",
+      "locals": "queries/locals.scm",
+      "tags": "queries/tags.scm",
+      "indents": "queries/indents.scm",
+      "folds": "queries/folds.scm"
+    }
+  ],
+  "devDependencies": {
+    "tree-sitter-cli": "^0.20.8"
+  }
+}

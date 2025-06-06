@@ -1,0 +1,26 @@
+; Test constant evaluation
+#define MAX_SUPPLY = 1000000
+#define FEE = MAX_SUPPLY * 10 / 100
+
+; Test more complex expressions
+#define BASE = 100
+#define MULTIPLIER = 3
+#define RESULT = BASE * MULTIPLIER
+
+; Test hex values
+#define HEX_VALUE = 0xFF
+#define SHIFTED = HEX_VALUE << 8
+
+; Test nested expressions
+#define A = 10
+#define B = 20
+#define C = 30
+#define COMPLEX = (A + B) * C
+
+main:
+    push MAX_SUPPLY
+    push FEE
+    push RESULT
+    push SHIFTED
+    push COMPLEX
+    stop

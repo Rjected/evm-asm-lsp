@@ -1,0 +1,22 @@
+[package]
+name = "evm-asm-lsp"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+tower-lsp = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+ropey = { workspace = true }
+dashmap = { workspace = true }
+
+evm-asm-ast = { path = "../evm-asm-ast" }
+evm-asm-lexer = { path = "../evm-asm-lexer" }
+evm-asm-parser = { path = "../evm-asm-parser" }
+evm-asm-evm = { path = "../evm-asm-evm" }
+evm-asm-analysis = { path = "../evm-asm-analysis" }

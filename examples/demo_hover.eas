@@ -1,0 +1,87 @@
+;;; Demo file to test enhanced hover functionality
+;;; Hover over constants, macros, and labels to see information
+
+#pragma target "shanghai"
+
+;;; Constants - hover over these to see their values
+#define OWNER_SLOT = 0            ; Storage slot for owner address
+#define BALANCE_SLOT = 1          ; Storage slot for balance mapping
+#define MIN_BALANCE = 1000000     ; Minimum balance required
+#define FEE_PERCENTAGE = 3        ; Fee percentage (3%)
+#define CALCULATED_FEE = (MIN_BALANCE * FEE_PERCENTAGE / 100)  ; Hover to see calculated value
+
+;;; Parameterized macro - hover to see parameters
+#define %safe_add(a, b) = ((a) + (b))
+
+;;; Instruction macro - hover over %require_owner to see it's a macro
+#define %require_owner {
+    caller                  ; Get msg.sender
+    push OWNER_SLOT        ; Hover over OWNER_SLOT to see value = 0
+    sload                  ; Load owner from storage
+    eq                     ; Check if caller == owner
+    jumpi @authorized      ; Jump if authorized
+    
+    ; Revert if not owner
+    push 0x00
+    push 0x00
+    revert
+    
+  authorized:             ; This is a local label inside the macro
+    jumpdest
+}
+
+;;; Main entry point - hover over 'main:' to see it's a label
+main:
+    ; Check function selector
+    push 0
+    calldataload
+    push 0xe0
+    shr                    ; Hover over SHR to see shift right operation details
+    
+    ; Compare with transfer selector
+    push .selector("transfer(address,uint256)")
+    eq
+    jumpi @transfer       ; Hover over @transfer to see it's a jump destination
+    
+    ; Compare with withdraw selector  
+    push .selector("withdraw(uint256)")
+    eq
+    jumpi @.withdraw      ; Hover over @.withdraw - dotted label (no JUMPDEST)
+    
+    ; Invalid function
+    push 0
+    push 0
+    revert
+
+;;; Transfer function - hover to see it's a valid jump destination
+transfer:
+    %require_owner        ; Hover to see macro info
+    
+    ; Load recipient and amount
+    push 4
+    calldataload         ; recipient
+    push 36
+    calldataload         ; amount
+    
+    ; Check balance
+    push BALANCE_SLOT    ; Hover to see value = 1
+    sload
+    dup2
+    gt                   ; balance > amount
+    jumpi @do_transfer
+    
+    ; Insufficient balance
+    push 0
+    push 0
+    revert
+    
+  do_transfer:
+    ; Transfer logic here
+    stop
+
+;;; Withdraw function - this is a dotted label (no JUMPDEST emitted)
+.withdraw:
+    ; This would fail if jumped to since there's no JUMPDEST
+    push MIN_BALANCE     ; Hover to see value = 1000000
+    push CALCULATED_FEE  ; Hover to see calculated value
+    stop
