@@ -86,7 +86,7 @@ pub fn encode_instruction(
 /// Evaluate an instruction argument that can be a large value (for PUSH)
 fn evaluate_push_argument(expr: &Expression, ctx: &AssemblyContext) -> AssemblerResult<PushValue> {
     match expr {
-        Expression::Number(n) => PushValue::from_str(n),
+        Expression::Number(n) => PushValue::parse(n),
         Expression::LabelRef(label) => {
             // Label references are addresses, so they fit in u64
             let address = if label.starts_with('.') {
@@ -103,7 +103,7 @@ fn evaluate_push_argument(expr: &Expression, ctx: &AssemblyContext) -> Assembler
             if let Some(symbol) = ctx.symbols.lookup(name) {
                 if let Some(value_str) = &symbol.value {
                     // Parse the value (might be in hex format like "0x64")
-                    PushValue::from_str(value_str)
+                    PushValue::parse(value_str)
                 } else {
                     Err(AssemblerError::ExpressionEvalError(format!(
                         "Symbol {} has no value",

@@ -10,7 +10,7 @@ pub struct PushValue(U256);
 
 impl PushValue {
     /// Parse a number string (decimal or hex) into a PushValue
-    pub fn from_str(s: &str) -> AssemblerResult<Self> {
+    pub fn parse(s: &str) -> AssemblerResult<Self> {
         // U256::from_str handles both decimal and hex (with 0x prefix) automatically
         let value = s
             .parse::<U256>()
@@ -65,7 +65,7 @@ impl PushValue {
     /// Get the optimal PUSH opcode for this value
     pub fn optimal_push_opcode(&self) -> String {
         let size = self.byte_size();
-        format!("PUSH{}", size.max(1).min(32))
+        format!("PUSH{}", size.clamp(1, 32))
     }
 }
 
@@ -86,14 +86,14 @@ mod tests {
 
     #[test]
     fn test_small_values() {
-        let val = PushValue::from_str("255").unwrap();
+        let val = PushValue::parse("255").unwrap();
         assert_eq!(val.0, U256::from(255));
         assert_eq!(val.byte_size(), 1);
 
-        let val = PushValue::from_str("0xFF").unwrap();
+        let val = PushValue::parse("0xFF").unwrap();
         assert_eq!(val.0, U256::from(255));
 
-        let val = PushValue::from_str("0x1234").unwrap();
+        let val = PushValue::parse("0x1234").unwrap();
         assert_eq!(val.0, U256::from(0x1234));
         assert_eq!(val.byte_size(), 2);
     }
@@ -101,20 +101,19 @@ mod tests {
     #[test]
     fn test_large_hex_values() {
         // 14-byte hex value
-        let val = PushValue::from_str("0x4e6f7420617574686f72697a6564").unwrap();
+        let val = PushValue::parse("0x4e6f7420617574686f72697a6564").unwrap();
         assert_eq!(val.byte_size(), 14);
 
         // 32-byte max value
-        let val = PushValue::from_str(
-            "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        )
-        .unwrap();
+        let val =
+            PushValue::parse("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")
+                .unwrap();
         assert_eq!(val.byte_size(), 32);
     }
 
     #[test]
     fn test_encode_for_push() {
-        let val = PushValue::from_str("0xFF").unwrap();
+        let val = PushValue::parse("0xFF").unwrap();
         let encoded = val.encode_for_push(1).unwrap();
         assert_eq!(encoded, vec![0xFF]);
 
@@ -122,7 +121,7 @@ mod tests {
         assert_eq!(encoded, vec![0x00, 0xFF]);
 
         // Should fail for too small push size
-        let val = PushValue::from_str("0x1234").unwrap();
+        let val = PushValue::parse("0x1234").unwrap();
         assert!(val.encode_for_push(1).is_err());
     }
 }

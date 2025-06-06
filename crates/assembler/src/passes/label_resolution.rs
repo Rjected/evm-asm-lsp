@@ -85,7 +85,7 @@ fn estimate_push_value(expr: &Expression, ctx: &AssemblyContext) -> AssemblerRes
     match expr {
         Expression::Number(n) => {
             // Try to parse as PushValue which handles large numbers
-            PushValue::from_str(n)
+            PushValue::parse(n)
         }
         Expression::LabelRef(_) => {
             // Labels can be at most the size of the bytecode
@@ -97,7 +97,7 @@ fn estimate_push_value(expr: &Expression, ctx: &AssemblyContext) -> AssemblerRes
             if let Some(symbol) = ctx.symbols.lookup(name) {
                 if let Some(value_str) = &symbol.value {
                     // Try to parse the value
-                    if let Ok(push_val) = PushValue::from_str(value_str) {
+                    if let Ok(push_val) = PushValue::parse(value_str) {
                         return Ok(push_val);
                     }
                 }
