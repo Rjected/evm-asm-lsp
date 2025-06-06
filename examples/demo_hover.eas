@@ -20,12 +20,12 @@
     sload                  ; Load owner from storage
     eq                     ; Check if caller == owner
     jumpi @authorized      ; Jump if authorized
-    
+
     ; Revert if not owner
     push 0x00
     push 0x00
     revert
-    
+
   authorized:             ; This is a local label inside the macro
     jumpdest
 }
@@ -37,17 +37,17 @@ main:
     calldataload
     push 0xe0
     shr                    ; Hover over SHR to see shift right operation details
-    
+
     ; Compare with transfer selector
     push .selector("transfer(address,uint256)")
     eq
     jumpi @transfer       ; Hover over @transfer to see it's a jump destination
-    
-    ; Compare with withdraw selector  
+
+    ; Compare with withdraw selector
     push .selector("withdraw(uint256)")
     eq
     jumpi @.withdraw      ; Hover over @.withdraw - dotted label (no JUMPDEST)
-    
+
     ; Invalid function
     push 0
     push 0
@@ -56,25 +56,25 @@ main:
 ;;; Transfer function - hover to see it's a valid jump destination
 transfer:
     %require_owner        ; Hover to see macro info
-    
+
     ; Load recipient and amount
     push 4
     calldataload         ; recipient
     push 36
     calldataload         ; amount
-    
+
     ; Check balance
     push BALANCE_SLOT    ; Hover to see value = 1
     sload
     dup2
     gt                   ; balance > amount
     jumpi @do_transfer
-    
+
     ; Insufficient balance
     push 0
     push 0
     revert
-    
+
   do_transfer:
     ; Transfer logic here
     stop

@@ -22,12 +22,12 @@
     jumpi @revert_underflow
     sub                 ; [a - b]
     jump @done
-    
+
   revert_underflow:
     push 0x00
     push 0x00
     revert
-    
+
   done:
 }
 
@@ -38,12 +38,12 @@
     sload               ; [owner, msg.sender]
     eq                  ; [owner == msg.sender]
     jumpi @authorized
-    
+
     ; Not authorized
     push 0x00
     push 0x00
     revert
-    
+
   authorized:
     jumpdest
 }
@@ -55,24 +55,24 @@ main:
     calldataload
     push 0xe0
     shr
-    
+
     ; Check transfer function
     dup1
     push .selector("transfer(address,uint256)")
     eq
     jumpi @transfer     ; <- Ctrl+Click to jump to transfer label
-    
+
     ; Check withdraw function
     dup1
     push .selector("withdraw(uint256)")
     eq
     jumpi @withdraw     ; <- Ctrl+Click to jump to withdraw label
-    
+
     ; Check setOwner function
     push .selector("setOwner(address)")
     eq
     jumpi @set_owner    ; <- Ctrl+Click to jump to set_owner label
-    
+
     ; Invalid function
     push 0
     push 0
@@ -81,28 +81,28 @@ main:
 ;;; Transfer function implementation
 transfer:
     %require_owner      ; <- Find all references to see all uses
-    
+
     ; Load arguments
     push 4
     calldataload        ; [recipient]
     push 36
     calldataload        ; [amount, recipient]
-    
+
     ; Load sender balance
     caller
     push BALANCE_SLOT   ; <- Go to definition of BALANCE_SLOT
     sload               ; [balance, amount, recipient]
-    
+
     ; Ensure sufficient balance
     dup2                ; [amount, balance, amount, recipient]
     dup2                ; [balance, amount, balance, amount, recipient]
     %safe_sub(balance, amount)  ; <- Go to definition of %safe_sub
-    
+
     ; Update sender balance
     caller
     push BALANCE_SLOT   ; <- Another reference to BALANCE_SLOT
     sstore
-    
+
     ; Update recipient balance
     dup2                ; [recipient, amount]
     push BALANCE_SLOT
@@ -111,41 +111,41 @@ transfer:
     swap1               ; [recipient, new_balance]
     push BALANCE_SLOT
     sstore
-    
+
     stop
 
 ;;; Withdraw function
 withdraw:
     %require_owner      ; <- Another reference to %require_owner
-    
+
     ; Load amount
     push 4
     calldataload        ; [amount]
-    
+
     ; Calculate fee
     dup1                ; [amount, amount]
     push FEE_RATE       ; <- Go to definition of FEE_RATE
     mul
     push 10000
     div                 ; [fee, amount]
-    
+
     ; Net amount after fee
     dup2                ; [amount, fee, amount]
     sub                 ; [net_amount, amount]
-    
+
     ; Transfer logic here...
     stop
 
 ;;; Set new owner
 set_owner:
     %require_owner      ; <- Third reference to %require_owner
-    
+
     ; Load new owner address
     push 4
     calldataload        ; [new_owner]
-    
+
     ; Store new owner
     push OWNER_SLOT     ; <- Another reference to OWNER_SLOT
     sstore
-    
+
     stop

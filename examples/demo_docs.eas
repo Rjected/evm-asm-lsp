@@ -1,5 +1,5 @@
 ;;; Demo file showing documentation comments in hover
-;;; 
+;;;
 ;;; Use ;;; for documentation comments that will appear in hover tooltips
 
 #pragma target "shanghai"
@@ -32,12 +32,12 @@
     sload                  ; Load owner address
     eq                     ; Check equality
     jumpi @authorized      ; Jump if authorized
-    
+
     ; Not authorized - revert
     push 0x00
     push 0x00
     revert
-    
+
   authorized:
     jumpdest
 }
@@ -51,12 +51,12 @@
     jumpi @underflow
     sub                 ; [a - b]
     jump @done
-    
+
   underflow:
     push 0x00
     push 0x00
     revert
-    
+
   done:
 }
 
@@ -68,13 +68,13 @@ main:
     calldataload
     push 0xe0
     shr
-    
+
     ; Check for transfer function
     dup1
     push .selector("transfer(address,uint256)")
     eq
     jumpi @transfer
-    
+
     ; Invalid function
     push 0
     push 0
@@ -86,22 +86,22 @@ main:
 ;;; @param amount The amount of tokens to transfer
 transfer:
     %require_owner      ; Only owner can transfer
-    
+
     ; Load arguments
     push 4
     calldataload        ; [recipient]
     push 36
     calldataload        ; [amount, recipient]
-    
+
     ; Check amount doesn't exceed maximum
     dup1
     push MAX_TRANSFER   ; Hover to see: "Maximum allowed transfer amount"
     gt
     jumpi @too_large
-    
+
     ; Continue with transfer...
     stop
-    
+
   too_large:
     push 0
     push 0
@@ -113,7 +113,7 @@ transfer:
     ; Deployment logic here
     stop
 
-;;; Runtime section  
+;;; Runtime section
 ;;; Contains the main contract logic that runs after deployment
 .runtime:
     ; Jump to main entry point

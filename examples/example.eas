@@ -14,7 +14,7 @@
     sload                  ; Load owner from storage
     eq                     ; Compare
     jumpi @authorized      ; Jump if equal
-    
+
     ; Revert if not owner
     push 0x08c379a0        ; Error selector
     push 0x00
@@ -31,7 +31,7 @@
     push 0x44
     push 0x00
     revert
-    
+
   authorized:
     jumpdest
 }
@@ -56,24 +56,24 @@
 main:
     ; Check if caller is owner
     %require_owner
-    
+
     ; Load function selector
     push 0x00
     calldataload
     push 0xe0
     shr
-    
+
     ; Compare selectors
     dup1
     push .selector("transfer(address,uint256)")
     eq
     jumpi @transfer
-    
+
     dup1
     push .selector("balanceOf(address)")
     eq
     jumpi @balance_of
-    
+
     ; Invalid function selector
     push 0
     push 0
@@ -86,10 +86,10 @@ main:
     calldataload      ; recipient
     push 0x24
     calldataload      ; amount
-    
+
     ; Safe math addition example
     %safe_add(100, 200)
-    
+
     stop
 
 .balance_of:
@@ -104,7 +104,7 @@ main:
     push 0x00
     sha3              ; keccak256(address . "balances")
     sload             ; load balance
-    
+
     ; Return balance
     push 0x00
     mstore
