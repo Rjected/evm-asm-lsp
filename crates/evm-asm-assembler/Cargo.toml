@@ -1,0 +1,21 @@
+[package]
+name = "evm-asm-assembler"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Assembler for EVM assembly language (geas-compatible)"
+
+[dependencies]
+evm-asm-ast = { path = "../evm-asm-ast" }
+evm-asm-parser = { path = "../evm-asm-parser" }
+evm-asm-analysis = { path = "../evm-asm-analysis" }
+evm-asm-evm = { path = "../evm-asm-evm" }
+
+anyhow = "1.0"
+thiserror = "1.0"
+hex = "0.4"
+
+[dev-dependencies]
+pretty_assertions = "1.4"

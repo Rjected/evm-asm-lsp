@@ -7,7 +7,7 @@ members = [
     "crates/evm-asm-evm",
     "crates/evm-asm-analysis",
     "crates/evm-asm-lsp",
-    "crates/evm-asm-lsp-server",
+    "crates/evm-asm-lsp-server", "crates/evm-asm-assembler", "crates/evm-asm-cli", "crates/evm-asm-disassembler",
 ]
 
 [workspace.package]

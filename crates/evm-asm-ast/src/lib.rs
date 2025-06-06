@@ -32,6 +32,8 @@ pub enum Statement {
     Assemble(Assemble),
     /// A comment
     Comment(String),
+    /// Raw data bytes (used internally for #assemble)
+    Data(Vec<u8>),
 }
 
 /// Represents an EVM instruction
@@ -202,6 +204,7 @@ impl HasSpan for Statement {
             Statement::Include(i) => i.span,
             Statement::Assemble(a) => a.span,
             Statement::Comment(_) => Span::empty(), // Comments don't have spans in our model
+            Statement::Data(_) => Span::empty(), // Data doesn't have a span (generated internally)
         }
     }
 }

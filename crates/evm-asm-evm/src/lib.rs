@@ -56,6 +56,12 @@ pub enum Fork {
     Prague,
 }
 
+impl Default for Fork {
+    fn default() -> Self {
+        Fork::Shanghai // Default to Shanghai which includes most common opcodes
+    }
+}
+
 impl FromStr for Fork {
     type Err = ();
 
@@ -1139,4 +1145,24 @@ pub fn is_opcode_valid_in_fork(name: &str, fork: Fork) -> bool {
     } else {
         false
     }
+}
+
+/// Global opcode by value table (reverse lookup)
+pub static OPCODES_BY_VALUE: Lazy<HashMap<u8, &'static str>> = Lazy::new(|| {
+    let mut by_value = HashMap::new();
+
+    for (name, info) in OPCODES.iter() {
+        // Skip aliases and only use the primary names
+        if name == "SHA3" || name == "PUSH" {
+            continue;
+        }
+        by_value.insert(info.opcode, info.name);
+    }
+
+    by_value
+});
+
+/// Get opcode name by its byte value
+pub fn get_opcode_by_value(value: u8) -> Option<&'static str> {
+    OPCODES_BY_VALUE.get(&value).copied()
 }
