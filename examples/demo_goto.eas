@@ -10,6 +10,7 @@
 ;;; Constants - try go-to-definition on any usage below
 #define OWNER_SLOT = 0
 #define BALANCE_SLOT = 1
+#define RECIPIENT_BALANCE_SLOT = 3;
 #define HALF_FEE_RATE = FEE_RATE / 2  ; 1.5% = 150 basis points
 #define FEE_RATE = 300  ; 3% = 300 basis points
 #define FEE_RATE_PLUS_ONE = FEE_RATE + 1  ; 3% + 1 basis point
@@ -87,32 +88,29 @@ transfer:
     ; Load arguments
     push 4
     calldataload        ; [recipient]
-    push 36
+    push 36             ; [36, recipient]
     calldataload        ; [amount, recipient]
 
     ; Load sender balance
-    caller
-    push BALANCE_SLOT   ; <- Go to definition of BALANCE_SLOT
+    push BALANCE_SLOT   ; [BALANCE_SLOT, amount, recipient]
     sload               ; [balance, amount, recipient]
 
     ; Ensure sufficient balance
     dup2                ; [amount, balance, amount, recipient]
     dup2                ; [balance, amount, balance, amount, recipient]
-    %safe_sub(balance, amount)  ; <- Go to definition of %safe_sub
+    %safe_sub(balance, amount)  ; [new_balance, balance, amount, recipient]
 
     ; Update sender balance
-    caller
-    push BALANCE_SLOT   ; <- Another reference to BALANCE_SLOT
-    sstore
+    push BALANCE_SLOT   ; [BALANCE_SLOT, new_balance, balance, amount, recipient]
+    sstore              ; [balance, amount, recipient]
 
     ; Update recipient balance
-    dup2                ; [recipient, amount]
-    push BALANCE_SLOT
-    sload               ; [recipient_balance, amount, recipient]
-    add                 ; [new_balance, recipient]
-    swap1               ; [recipient, new_balance]
-    push BALANCE_SLOT
-    sstore
+    dup2                         ; [amount, balance, amount, recipient]
+    push RECIPIENT_BALANCE_SLOT  ; [RECIPIENT_BALANCE_SLOT, amount, balance, amount, recipient]
+    sload               ; [recipient_balance, amount, balance, amount, recipient]
+    add                 ; [new_balance, balance, amount, recipient]
+    push RECIPIENT_BALANCE_SLOT   ; [BALANCE_SLOT, new_balance, balance, amount, recipient]
+    sstore ; [balance, amount, recipient]
 
     stop
 

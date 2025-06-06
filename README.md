@@ -30,6 +30,8 @@ evmasm disassemble 0x600160020100 --pc
 - Go-to-definition and find-references for labels and macros
 - Auto-completion for opcodes, macros, and builtin functions
 - Fork-aware validation (shanghai, cancun, prague)
+- Stack comment validation - validates `; [item1, item2]` comments against actual stack state
+- Builtin function evaluation in hover (shows computed values for .selector, .keccak256, etc.)
 
 ### Assembler
 - Full geas compatibility including macros and includes
@@ -135,6 +137,12 @@ main:                         ; Creates a JUMPDEST
 ; Builtin functions
 push .selector("transfer(address,uint256)")
 push .keccak256("Transfer(address,address,uint256)")
+
+; Stack comments for validation
+push1 0x01          ; [0x01]
+push1 0x02          ; [0x01, 0x02]
+add                 ; [sum]
+dup1                ; [sum, sum]
 ```
 
 ### CLI Usage
