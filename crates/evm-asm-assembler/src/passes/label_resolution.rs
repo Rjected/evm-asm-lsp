@@ -95,8 +95,8 @@ fn estimate_expression_value(expr: &Expression, ctx: &AssemblyContext) -> Assemb
             if let Some(symbol) = ctx.symbols.lookup(name) {
                 if let Some(value_str) = &symbol.value {
                     // Try to parse the value
-                    if value_str.starts_with("0x") {
-                        if let Ok(val) = u64::from_str_radix(&value_str[2..], 16) {
+                    if let Some(stripped) = value_str.strip_prefix("0x") {
+                        if let Ok(val) = u64::from_str_radix(stripped, 16) {
                             return Ok(val);
                         }
                     }
@@ -118,6 +118,6 @@ fn calculate_push_size(value: u64) -> usize {
     if value == 0 {
         1
     } else {
-        ((64 - value.leading_zeros() + 7) / 8) as usize
+        (64 - value.leading_zeros()).div_ceil(8) as usize
     }
 }

@@ -86,7 +86,7 @@ pub fn process_includes(
 
                 // Also add the directory of the assembled file
                 if let Some(parent) = path.parent() {
-                    sub_assembler.add_include_path(parent.to_path_buf());
+                    sub_assembler.add_include_path(parent);
                 }
 
                 // Assemble the file

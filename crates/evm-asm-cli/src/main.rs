@@ -226,6 +226,7 @@ fn assemble_command(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn disassemble_command(
     input: String,
     output: Option<PathBuf>,

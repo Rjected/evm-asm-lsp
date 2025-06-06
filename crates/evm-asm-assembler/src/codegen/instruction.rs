@@ -201,6 +201,6 @@ fn optimal_push_opcode(value: u64) -> String {
         return "PUSH1".to_string();
     }
 
-    let bytes_needed = ((64 - value.leading_zeros() + 7) / 8) as usize;
+    let bytes_needed = (64 - value.leading_zeros()).div_ceil(8) as usize;
     format!("PUSH{}", bytes_needed.max(1))
 }

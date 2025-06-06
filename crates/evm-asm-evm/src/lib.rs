@@ -36,7 +36,7 @@ pub struct OpcodeInfo {
 }
 
 /// EVM fork names
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Fork {
     Frontier,
     Homestead,
@@ -51,15 +51,10 @@ pub enum Fork {
     ArrowGlacier,
     GrayGlacier,
     Paris,
+    #[default]
     Shanghai,
     Cancun,
     Prague,
-}
-
-impl Default for Fork {
-    fn default() -> Self {
-        Fork::Shanghai // Default to Shanghai which includes most common opcodes
-    }
 }
 
 impl FromStr for Fork {
