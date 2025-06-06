@@ -261,15 +261,17 @@ impl Parser {
         
         // Check if this is a PUSH instruction that needs an argument
         let upper_opcode = opcode.to_uppercase();
-        let needs_argument = upper_opcode.starts_with("PUSH") || 
-                           upper_opcode == "JUMP" ||
-                           upper_opcode == "JUMPI";
+        let needs_argument = upper_opcode.starts_with("PUSH");
+        let may_have_argument = upper_opcode == "JUMP" || upper_opcode == "JUMPI";
         
         let argument = if needs_argument {
             if self.check(&TokenKind::Newline) || self.is_at_end() {
-                // PUSH/JUMP/JUMPI require an argument
+                // PUSH requires an argument
                 bail!("Opcode '{}' requires an argument", opcode);
             }
+            Some(self.parse_expression()?)
+        } else if may_have_argument && !self.check(&TokenKind::Newline) && !self.is_at_end() {
+            // JUMP/JUMPI can optionally have an argument
             Some(self.parse_expression()?)
         } else {
             None
@@ -387,6 +389,17 @@ impl Parser {
 
     /// Parse unary expression
     fn parse_unary(&mut self) -> Result<Expression> {
+        // Handle unary minus for negative numbers
+        if self.match_token(&TokenKind::Minus) {
+            let expr = self.parse_unary()?;
+            // For simplicity, create a binary expression 0 - expr
+            return Ok(Expression::BinaryOp {
+                left: Box::new(Expression::Number("0".to_string())),
+                op: BinaryOperator::Sub,
+                right: Box::new(expr),
+            });
+        }
+        
         // Handle label references
         if self.match_token(&TokenKind::At) {
             // Check for dotted label reference @.label

@@ -1,0 +1,170 @@
+;;; Comprehensive test of geas features
+;;; Based on examples from the geas repository
+
+#pragma target "cancun"
+
+;;; -----------------------------------------------------------------------------
+;;; Expression macros with various features
+
+; Simple constant
+#define SLOT_BALANCE = 0
+
+; Hex constant
+#define MAGIC = 0x8823
+
+; Expression with arithmetic
+#define COMBINED = (100 + 50) * 2
+
+; Expression with bit operations
+#define MASK = 0xff << 8
+
+; Parameterized expression macro
+#define myexpr(x, y) = ($x + $y) * MAGIC
+
+; Complex expression with all operators
+#define complex(a, b) = (($a + $b) * 2) & 0xff | ($a << 4) ^ ($b >> 2)
+
+;;; -----------------------------------------------------------------------------
+;;; Builtin functions
+
+; Absolute value
+#define ABS_VALUE = .abs(0 - 100)
+
+; Selector
+#define TRANSFER_SIG = .selector("transfer(address,uint256)")
+
+; Hashes
+#define DATA_HASH = .keccak256("data")
+#define DATA_SHA = .sha256("data")
+
+; Address
+#define OTHER_CONTRACT = .address(0x658bdf435d810c91414ec09147daa6db62406379)
+
+;;; -----------------------------------------------------------------------------
+;;; Instruction macros
+
+; Simple instruction macro
+#define %add5_and_store(x, location) {
+    push $x
+    push 5
+    add
+    push $location
+    mstore
+}
+
+; Macro with internal labels
+#define %jump_if_not(label) {
+    iszero
+    push $label
+    jumpi
+}
+
+; Complex macro with local labels
+#define %read_input(bytes) {
+    calldatasize
+    push $bytes
+    eq
+    %jump_if_not(@revert)
+
+    push 0
+    push $bytes
+    calldataload
+    jump @continue
+
+  revert:
+    push 0
+    push 0
+    revert
+
+  continue:
+}
+
+; Nested macro calls
+#define %match(candidate, label) {
+    ; [selector]
+    dup1             ; [selector, selector]
+    push $candidate  ; [candidate, selector, selector]
+    eq               ; [success, selector]
+    push $label      ; [label, success, selector]
+    jumpi
+    ; [selector]
+}
+
+;;; -----------------------------------------------------------------------------
+;;; Program demonstrating usage
+
+main:
+    ; Use simple constants
+    push SLOT_BALANCE
+    push MAGIC
+    
+    ; Use expressions
+    push COMBINED
+    push myexpr(1, 2)
+    push complex(10, 20)
+    
+    ; Use builtin functions
+    push ABS_VALUE
+    push TRANSFER_SIG
+    push DATA_HASH
+    push OTHER_CONTRACT
+    
+    ; Complex label references
+    push @.end - @.begin
+    
+.begin:
+    ; Use instruction macros
+    %add5_and_store(3, 64)
+    %add5_and_store(4, 32)
+    
+    ; Nested arithmetic in push
+    push ((@main * 2) + 5) & 0xff
+    
+    ; Jump with label
+    jump @skip
+    
+    ; This should be skipped
+    push 0xdead
+    
+skip:
+    ; Read input with complex macro
+    %read_input(32)
+    
+    ; Match pattern (from ERC20 example)
+    push 0
+    calldataload
+    push 224
+    shr
+    %match(TRANSFER_SIG, @do_transfer)
+    
+    ; Fall through to end
+    jump @end
+    
+do_transfer:
+    ; Transfer logic would go here
+    push 1
+    
+end:
+    stop
+    
+.end:
+
+;;; -----------------------------------------------------------------------------
+;;; Edge cases and complex expressions
+
+test_expressions:
+    ; All arithmetic operators
+    push 10 + 20 - 5 * 2 / 3 % 7
+    
+    ; Bit operations
+    push (0xff << 8) >> 4 & 0xf0 | 0x0f ^ 0xaa
+    
+    ; Nested parentheses
+    push ((((1 + 2) * 3) - 4) / 5)
+    
+    ; Label arithmetic
+    push @test_expressions + 100
+    push @.end - @.begin
+    
+    ; Mixed operations
+    push (MAGIC * 2) + (@main << 4) - (COMBINED & 0xff)
