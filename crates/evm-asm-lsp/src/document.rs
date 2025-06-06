@@ -1,5 +1,5 @@
 //! Document management for the LSP server
-//! 
+//!
 //! This module handles storing and updating open documents.
 
 use evm_asm_ast::Program;
@@ -33,7 +33,7 @@ impl Document {
             ast: None,
             diagnostics: Vec::new(),
         };
-        
+
         // Parse the document
         doc.reparse();
         doc
@@ -42,13 +42,13 @@ impl Document {
     /// Update the document content
     pub fn update(&mut self, version: i32, changes: Vec<TextDocumentContentChangeEvent>) {
         self.version = version;
-        
+
         for change in changes {
             if let Some(range) = change.range {
                 // Incremental update
                 let start = self.offset_from_position(range.start);
                 let end = self.offset_from_position(range.end);
-                
+
                 self.content.remove(start..end);
                 self.content.insert(start, &change.text);
             } else {
@@ -56,7 +56,7 @@ impl Document {
                 self.content = Rope::from_str(&change.text);
             }
         }
-        
+
         // Reparse after update
         self.reparse();
     }
@@ -69,7 +69,7 @@ impl Document {
     /// Reparse the document
     fn reparse(&mut self) {
         self.diagnostics.clear();
-        
+
         let parser = Parser::new(&self.text());
         match parser.parse() {
             Ok(ast) => {
@@ -98,17 +98,17 @@ impl Document {
     fn offset_from_position(&self, position: Position) -> usize {
         let line_idx = position.line as usize;
         let char_idx = position.character as usize;
-        
+
         if line_idx >= self.content.len_lines() {
             return self.content.len_chars();
         }
-        
+
         let line_start = self.content.line_to_char(line_idx);
         let line = self.content.line(line_idx);
-        
+
         let mut char_offset = 0;
         let mut byte_offset = 0;
-        
+
         for ch in line.chars() {
             if char_offset >= char_idx {
                 break;
@@ -116,7 +116,7 @@ impl Document {
             byte_offset += ch.len_utf8();
             char_offset += 1;
         }
-        
+
         line_start + byte_offset
     }
 
@@ -126,7 +126,7 @@ impl Document {
         let line_idx = self.content.char_to_line(char_offset);
         let line_start = self.content.line_to_char(line_idx);
         let char_idx = char_offset - line_start;
-        
+
         Position {
             line: line_idx as u32,
             character: char_idx as u32,

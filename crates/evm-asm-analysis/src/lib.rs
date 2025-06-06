@@ -1,12 +1,13 @@
 //! Analysis module for semantic analysis of EVM assembly
-//! 
+//!
 //! This module provides utilities for analyzing EVM assembly code,
 //! including symbol resolution, type checking, and validation.
 
-use evm_asm_ast::*;
-use evm_asm_evm::{Fork, is_opcode_valid_in_fork};
 use std::collections::{HashMap, HashSet};
-use anyhow::{Result, bail};
+
+use anyhow::{bail, Result};
+use evm_asm_ast::*;
+use evm_asm_evm::{is_opcode_valid_in_fork, Fork};
 
 pub mod evaluator;
 pub use evaluator::{evaluate_constants, ExpressionEvaluator, Value};
@@ -79,7 +80,14 @@ impl SymbolTable {
     }
 
     /// Define a symbol in the current scope
-    pub fn define(&mut self, name: String, kind: SymbolKind, span: Span, value: Option<String>, documentation: Option<String>) -> Result<()> {
+    pub fn define(
+        &mut self,
+        name: String,
+        kind: SymbolKind,
+        span: Span,
+        value: Option<String>,
+        documentation: Option<String>,
+    ) -> Result<()> {
         // Check if already defined in current scope
         if self.scopes[self.current_scope].symbols.contains(&name) {
             bail!("Symbol '{}' already defined in current scope", name);
@@ -87,7 +95,7 @@ impl SymbolTable {
 
         // Check if it's a global symbol (starts with uppercase)
         let is_global = name.chars().next().map_or(false, |c| c.is_uppercase());
-        
+
         if is_global {
             // Check if already defined globally
             if self.symbols.contains_key(&name) {
@@ -118,14 +126,14 @@ impl SymbolTable {
     /// Look up a symbol in the current scope chain
     pub fn lookup_in_scope(&self, name: &str) -> Option<&Symbol> {
         let mut scope_id = Some(self.current_scope);
-        
+
         while let Some(id) = scope_id {
             if self.scopes[id].symbols.contains(name) {
                 return self.symbols.get(name);
             }
             scope_id = self.scopes[id].parent;
         }
-        
+
         None
     }
 }
@@ -184,7 +192,9 @@ impl Analyzer {
             Statement::Label(label) => {
                 self.symbol_table.define(
                     label.name.clone(),
-                    SymbolKind::Label { is_dotted: label.is_dotted },
+                    SymbolKind::Label {
+                        is_dotted: label.is_dotted,
+                    },
                     label.span,
                     None,
                     None,
@@ -192,20 +202,31 @@ impl Analyzer {
             }
             Statement::MacroDefinition(macro_def) => {
                 match macro_def {
-                    MacroDefinition::Expression { name, params, span, body: _ } => {
+                    MacroDefinition::Expression {
+                        name,
+                        params,
+                        span,
+                        body: _,
+                    } => {
                         // For constants, we'll evaluate later with full context
                         self.symbol_table.define(
                             name.clone(),
-                            SymbolKind::ExpressionMacro { params: params.clone() },
+                            SymbolKind::ExpressionMacro {
+                                params: params.clone(),
+                            },
                             *span,
                             None, // Will be filled in after evaluation
                             None,
                         )?;
                     }
-                    MacroDefinition::Instruction { name, params, span, .. } => {
+                    MacroDefinition::Instruction {
+                        name, params, span, ..
+                    } => {
                         self.symbol_table.define(
                             name.clone(),
-                            SymbolKind::InstructionMacro { params: params.clone() },
+                            SymbolKind::InstructionMacro {
+                                params: params.clone(),
+                            },
                             *span,
                             None,
                             None,
@@ -232,7 +253,7 @@ impl Analyzer {
                     MacroDefinition::Instruction { body, params, .. } => {
                         // Enter new scope for macro parameters
                         self.symbol_table.enter_scope();
-                        
+
                         // Define parameters in local scope
                         for param in params {
                             self.symbol_table.define(
@@ -243,18 +264,18 @@ impl Analyzer {
                                 None,
                             )?;
                         }
-                        
+
                         // Analyze macro body
                         for stmt in body {
                             self.analyze_statement(stmt)?;
                         }
-                        
+
                         self.symbol_table.exit_scope();
                     }
                     MacroDefinition::Expression { body, params, .. } => {
                         // Enter new scope for macro parameters
                         self.symbol_table.enter_scope();
-                        
+
                         // Define parameters in local scope
                         for param in params {
                             self.symbol_table.define(
@@ -265,10 +286,10 @@ impl Analyzer {
                                 None,
                             )?;
                         }
-                        
+
                         // Analyze expression
                         self.analyze_expression(body)?;
-                        
+
                         self.symbol_table.exit_scope();
                     }
                 }
@@ -305,10 +326,7 @@ impl Analyzer {
                         if is_dotted {
                             self.diagnostics.push(Diagnostic {
                                 severity: DiagnosticSeverity::Error,
-                                message: format!(
-                                    "Cannot jump to dotted label '{}'",
-                                    label
-                                ),
+                                message: format!("Cannot jump to dotted label '{}'", label),
                                 span: inst.span,
                             });
                         }
@@ -341,10 +359,7 @@ impl Analyzer {
                 _ => {
                     self.diagnostics.push(Diagnostic {
                         severity: DiagnosticSeverity::Error,
-                        message: format!(
-                            "'{}' is not an instruction macro",
-                            invoc.name
-                        ),
+                        message: format!("'{}' is not an instruction macro", invoc.name),
                         span: invoc.span,
                     });
                 }
@@ -424,13 +439,13 @@ impl Analyzer {
 /// Build a symbol table from an AST
 pub fn build_symbol_table(ast: &Program) -> HashMap<String, Symbol> {
     let mut symbols = HashMap::new();
-    
+
     // First, evaluate all constants to resolve dependencies
     let constants = evaluate_constants(ast);
-    
+
     // Collect all symbols including those in macro bodies
     collect_all_symbols(&ast.statements, &mut symbols, None, &constants);
-    
+
     symbols
 }
 
@@ -444,7 +459,7 @@ fn collect_all_symbols(
     for (i, stmt) in statements.iter().enumerate() {
         // Look for documentation comments above this statement
         let doc = extract_documentation_comment(statements, i);
-        
+
         match stmt {
             Statement::Label(label) => {
                 // Store label with macro context if inside a macro
@@ -453,57 +468,87 @@ fn collect_all_symbols(
                 } else {
                     label.name.clone()
                 };
-                
-                symbols.insert(symbol_name.clone(), Symbol {
-                    name: label.name.clone(),
-                    kind: SymbolKind::Label { is_dotted: label.is_dotted },
-                    span: label.span,
-                    scope: 0,
-                    value: None,
-                    documentation: doc.clone(),
-                });
-                
-                // Also store without context for easier lookup
-                if macro_context.is_some() && !symbols.contains_key(&label.name) {
-                    symbols.insert(label.name.clone(), Symbol {
+
+                symbols.insert(
+                    symbol_name.clone(),
+                    Symbol {
                         name: label.name.clone(),
-                        kind: SymbolKind::Label { is_dotted: label.is_dotted },
+                        kind: SymbolKind::Label {
+                            is_dotted: label.is_dotted,
+                        },
                         span: label.span,
                         scope: 0,
                         value: None,
-                        documentation: doc,
-                    });
+                        documentation: doc.clone(),
+                    },
+                );
+
+                // Also store without context for easier lookup
+                if macro_context.is_some() && !symbols.contains_key(&label.name) {
+                    symbols.insert(
+                        label.name.clone(),
+                        Symbol {
+                            name: label.name.clone(),
+                            kind: SymbolKind::Label {
+                                is_dotted: label.is_dotted,
+                            },
+                            span: label.span,
+                            scope: 0,
+                            value: None,
+                            documentation: doc,
+                        },
+                    );
                 }
             }
             Statement::MacroDefinition(macro_def) => {
                 match macro_def {
-                    MacroDefinition::Expression { name, params, span, body: _ } => {
+                    MacroDefinition::Expression {
+                        name,
+                        params,
+                        span,
+                        body: _,
+                    } => {
                         // For constants, use the pre-evaluated value
                         let value = if params.is_empty() {
                             constants.get(name).map(|v| v.to_display_string())
                         } else {
                             None
                         };
-                        
-                        symbols.insert(name.clone(), Symbol {
-                            name: name.clone(),
-                            kind: SymbolKind::ExpressionMacro { params: params.clone() },
-                            span: *span,
-                            scope: 0,
-                            value,
-                            documentation: doc,
-                        });
+
+                        symbols.insert(
+                            name.clone(),
+                            Symbol {
+                                name: name.clone(),
+                                kind: SymbolKind::ExpressionMacro {
+                                    params: params.clone(),
+                                },
+                                span: *span,
+                                scope: 0,
+                                value,
+                                documentation: doc,
+                            },
+                        );
                     }
-                    MacroDefinition::Instruction { name, params, span, body } => {
-                        symbols.insert(name.clone(), Symbol {
-                            name: name.clone(),
-                            kind: SymbolKind::InstructionMacro { params: params.clone() },
-                            span: *span,
-                            scope: 0,
-                            value: None,
-                            documentation: doc,
-                        });
-                        
+                    MacroDefinition::Instruction {
+                        name,
+                        params,
+                        span,
+                        body,
+                    } => {
+                        symbols.insert(
+                            name.clone(),
+                            Symbol {
+                                name: name.clone(),
+                                kind: SymbolKind::InstructionMacro {
+                                    params: params.clone(),
+                                },
+                                span: *span,
+                                scope: 0,
+                                value: None,
+                                documentation: doc,
+                            },
+                        );
+
                         // Recursively collect symbols from macro body
                         collect_all_symbols(body, symbols, Some(name), constants);
                     }
@@ -519,10 +564,10 @@ fn extract_documentation_comment(statements: &[Statement], index: usize) -> Opti
     if index == 0 {
         return None;
     }
-    
+
     let mut comments = Vec::new();
     let mut i = index - 1;
-    
+
     // Walk backwards collecting consecutive comment lines
     loop {
         match &statements[i] {
@@ -545,13 +590,13 @@ fn extract_documentation_comment(statements: &[Statement], index: usize) -> Opti
             }
             _ => break, // Stop if we hit a non-comment
         }
-        
+
         if i == 0 {
             break;
         }
         i -= 1;
     }
-    
+
     if comments.is_empty() {
         None
     } else {
@@ -561,11 +606,11 @@ fn extract_documentation_comment(statements: &[Statement], index: usize) -> Opti
     }
 }
 
-
 #[cfg(test)]
 mod tests {
-    use super::*;
     use evm_asm_parser::Parser;
+
+    use super::*;
 
     #[test]
     fn test_build_symbol_table() {
@@ -611,13 +656,13 @@ main:
 
         // Test values
         let owner_slot = symbols.get("OWNER_SLOT").unwrap();
-        assert_eq!(owner_slot.value.as_ref().unwrap(), "0");
-        
+        assert_eq!(owner_slot.value.as_ref().unwrap(), "0x0");
+
         let base_fee = symbols.get("BASE_FEE").unwrap();
-        assert_eq!(base_fee.value.as_ref().unwrap(), "100");
-        
+        assert_eq!(base_fee.value.as_ref().unwrap(), "0x64");
+
         let computed = symbols.get("COMPUTED").unwrap();
-        assert_eq!(computed.value.as_ref().unwrap(), "100 (0x64)");
+        assert_eq!(computed.value.as_ref().unwrap(), "0x64");
 
         // Test macros
         assert!(symbols.contains_key("%require_owner"));
@@ -632,7 +677,7 @@ main:
         // Test labels
         assert!(symbols.contains_key("main"));
         assert!(symbols.contains_key(".transfer"));
-        
+
         let main_label = symbols.get("main").unwrap();
         match &main_label.kind {
             SymbolKind::Label { is_dotted } => {
@@ -640,7 +685,7 @@ main:
             }
             _ => panic!("Expected label"),
         }
-        
+
         let transfer_label = symbols.get(".transfer").unwrap();
         match &transfer_label.kind {
             SymbolKind::Label { is_dotted } => {
@@ -677,7 +722,10 @@ main:
 
         // Check documented constant
         let doc_const = symbols.get("DOCUMENTED_CONST").unwrap();
-        assert!(doc_const.documentation.is_some(), "Expected documentation for DOCUMENTED_CONST");
+        assert!(
+            doc_const.documentation.is_some(),
+            "Expected documentation for DOCUMENTED_CONST"
+        );
         let doc = doc_const.documentation.as_ref().unwrap();
         assert!(doc.contains("This is a documentation comment"));
         assert!(doc.contains("It spans multiple lines"));
@@ -737,9 +785,18 @@ end:
         let symbols = build_symbol_table(&ast);
 
         // Check that we have both scoped and unscoped versions of labels
-        assert!(symbols.contains_key("ok"), "Should have unscoped 'ok' label");
-        assert!(symbols.contains_key("%require_owner::ok"), "Should have scoped 'ok' label in %require_owner");
-        assert!(symbols.contains_key("%another_macro::ok"), "Should have scoped 'ok' label in %another_macro");
+        assert!(
+            symbols.contains_key("ok"),
+            "Should have unscoped 'ok' label"
+        );
+        assert!(
+            symbols.contains_key("%require_owner::ok"),
+            "Should have scoped 'ok' label in %require_owner"
+        );
+        assert!(
+            symbols.contains_key("%another_macro::ok"),
+            "Should have scoped 'ok' label in %another_macro"
+        );
 
         // Check that we have global labels
         assert!(symbols.contains_key("main"));

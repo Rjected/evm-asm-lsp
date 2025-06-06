@@ -1,11 +1,11 @@
 //! Parser for EVM Assembly (geas syntax)
-//! 
+//!
 //! This module implements a recursive descent parser that converts tokens into an AST.
 
+use anyhow::{bail, Result};
 use evm_asm_ast::*;
-use evm_asm_lexer::{Token, TokenKind, EvmAsmLexer};
 use evm_asm_evm::{is_opcode, Fork};
-use anyhow::{Result, bail};
+use evm_asm_lexer::{EvmAsmLexer, Token, TokenKind};
 
 /// Parser for EVM assembly
 pub struct Parser {
@@ -20,7 +20,7 @@ impl Parser {
     pub fn new(source: &str) -> Self {
         let lexer = EvmAsmLexer::new(source);
         let tokens = lexer.collect_tokens();
-        
+
         Self {
             tokens,
             current: 0,
@@ -31,19 +31,19 @@ impl Parser {
     /// Parse the tokens into a program
     pub fn parse(mut self) -> Result<Program> {
         let mut statements = Vec::new();
-        
+
         while !self.is_at_end() {
             // Skip newlines at the top level
             if self.match_token(&TokenKind::Newline) {
                 continue;
             }
-            
+
             match self.parse_statement() {
                 Ok(stmt) => statements.push(stmt),
                 Err(e) => bail!("Parse error at line {}: {}", self.current_line(), e),
             }
         }
-        
+
         Ok(Program {
             statements,
             source_file: None,
@@ -56,34 +56,34 @@ impl Parser {
         if let Some(comment) = self.match_comment() {
             return Ok(Statement::Comment(comment));
         }
-        
+
         // Handle directives
         if self.check(&TokenKind::Define) {
             return self.parse_define();
         }
-        
+
         if self.match_token(&TokenKind::Include) {
             return self.parse_include();
         }
-        
+
         if self.match_token(&TokenKind::Assemble) {
             return self.parse_assemble();
         }
-        
+
         if self.match_token(&TokenKind::Pragma) {
             return self.parse_pragma();
         }
-        
+
         // Handle macro invocations (starting with %)
         if self.match_token(&TokenKind::Percent) || self.match_token(&TokenKind::Modulo) {
             return self.parse_macro_invocation();
         }
-        
+
         // Handle labels
         if let Some(label) = self.try_parse_label() {
             return Ok(Statement::Label(label));
         }
-        
+
         // Handle instructions
         if let Some(ident) = self.match_identifier() {
             // Check if it's an opcode
@@ -93,21 +93,21 @@ impl Parser {
                 bail!("Unknown instruction or identifier: {}", ident);
             }
         }
-        
+
         bail!("Unexpected token: {:?}", self.peek())
     }
 
     /// Parse a #define directive
     fn parse_define(&mut self) -> Result<Statement> {
         let start_span = self.advance().span; // consume #define
-        
+
         // Check if it's an instruction macro (starts with %)
         if self.match_token(&TokenKind::Percent) || self.match_token(&TokenKind::Modulo) {
             let name = self.consume_identifier("Expected macro name after %")?;
             let params = self.parse_parameter_list()?;
-            
+
             self.consume(&TokenKind::LBrace, "Expected '{' after macro parameters")?;
-            
+
             let mut body = Vec::new();
             while !self.check(&TokenKind::RBrace) && !self.is_at_end() {
                 if self.match_token(&TokenKind::Newline) {
@@ -115,27 +115,34 @@ impl Parser {
                 }
                 body.push(self.parse_statement()?);
             }
-            
-            let end_span = self.consume(&TokenKind::RBrace, "Expected '}' to close macro body")?.span;
-            
+
+            let end_span = self
+                .consume(&TokenKind::RBrace, "Expected '}' to close macro body")?
+                .span;
+
             Ok(Statement::MacroDefinition(MacroDefinition::Instruction {
                 name: format!("%{}", name),
                 params,
                 body,
-                span: Span::new(start_span.start, end_span.end, start_span.line, start_span.column),
+                span: Span::new(
+                    start_span.start,
+                    end_span.end,
+                    start_span.line,
+                    start_span.column,
+                ),
             }))
         } else {
             // Expression macro
             let name = self.consume_identifier("Expected macro name")?;
             let params = self.parse_parameter_list()?;
-            
+
             self.consume(&TokenKind::Equals, "Expected '=' in expression macro")?;
-            
+
             let expr = self.parse_expression()?;
-            
+
             // Consume optional newline
             self.match_token(&TokenKind::Newline);
-            
+
             Ok(Statement::MacroDefinition(MacroDefinition::Expression {
                 name,
                 params,
@@ -148,19 +155,19 @@ impl Parser {
     /// Parse a parameter list (x, y, z) or empty ()
     fn parse_parameter_list(&mut self) -> Result<Vec<String>> {
         let mut params = Vec::new();
-        
+
         if self.match_token(&TokenKind::LParen) {
             while !self.check(&TokenKind::RParen) && !self.is_at_end() {
                 params.push(self.consume_identifier("Expected parameter name")?);
-                
+
                 if !self.match_token(&TokenKind::Comma) {
                     break;
                 }
             }
-            
+
             self.consume(&TokenKind::RParen, "Expected ')' after parameters")?;
         }
-        
+
         Ok(params)
     }
 
@@ -168,7 +175,7 @@ impl Parser {
     fn parse_include(&mut self) -> Result<Statement> {
         let path = self.consume_string("Expected file path after #include")?;
         self.match_token(&TokenKind::Newline);
-        
+
         Ok(Statement::Include(Include {
             path,
             span: self.previous().span,
@@ -179,7 +186,7 @@ impl Parser {
     fn parse_assemble(&mut self) -> Result<Statement> {
         let path = self.consume_string("Expected file path after #assemble")?;
         self.match_token(&TokenKind::Newline);
-        
+
         Ok(Statement::Assemble(Assemble {
             path,
             span: self.previous().span,
@@ -191,14 +198,14 @@ impl Parser {
         let pragma_type = self.consume_identifier("Expected pragma type")?;
         let value = self.consume_string("Expected pragma value")?;
         self.match_token(&TokenKind::Newline);
-        
+
         // Update target fork if this is a target pragma
         if pragma_type == "target" {
             if let Some(fork) = Fork::from_str(&value) {
                 self.target_fork = fork;
             }
         }
-        
+
         Ok(Statement::Pragma(Pragma {
             pragma_type,
             value,
@@ -210,21 +217,21 @@ impl Parser {
     fn parse_macro_invocation(&mut self) -> Result<Statement> {
         let name = self.consume_identifier("Expected macro name after %")?;
         let mut args = Vec::new();
-        
+
         if self.match_token(&TokenKind::LParen) {
             while !self.check(&TokenKind::RParen) && !self.is_at_end() {
                 args.push(self.parse_expression()?);
-                
+
                 if !self.match_token(&TokenKind::Comma) {
                     break;
                 }
             }
-            
+
             self.consume(&TokenKind::RParen, "Expected ')' after macro arguments")?;
         }
-        
+
         self.match_token(&TokenKind::Newline);
-        
+
         Ok(Statement::MacroInvocation(MacroInvocation {
             name: format!("%{}", name),
             args,
@@ -235,21 +242,25 @@ impl Parser {
     /// Try to parse a label
     fn try_parse_label(&mut self) -> Option<Label> {
         let checkpoint = self.current;
-        
+
         // Check for dotted label
         let is_dotted = self.match_token(&TokenKind::Dot);
-        
+
         if let Some(name) = self.match_identifier() {
             if self.match_token(&TokenKind::Colon) {
                 self.match_token(&TokenKind::Newline);
                 return Some(Label {
-                    name: if is_dotted { format!(".{}", name) } else { name },
+                    name: if is_dotted {
+                        format!(".{}", name)
+                    } else {
+                        name
+                    },
                     is_dotted,
                     span: self.previous().span,
                 });
             }
         }
-        
+
         // Restore position if not a label
         self.current = checkpoint;
         None
@@ -258,12 +269,12 @@ impl Parser {
     /// Parse an instruction
     fn parse_instruction(&mut self, opcode: String) -> Result<Statement> {
         let start_span = self.previous().span;
-        
+
         // Check if this is a PUSH instruction that needs an argument
         let upper_opcode = opcode.to_uppercase();
         let needs_argument = upper_opcode.starts_with("PUSH");
         let may_have_argument = upper_opcode == "JUMP" || upper_opcode == "JUMPI";
-        
+
         let argument = if needs_argument {
             if self.check(&TokenKind::Newline) || self.is_at_end() {
                 // PUSH requires an argument
@@ -276,9 +287,9 @@ impl Parser {
         } else {
             None
         };
-        
+
         self.match_token(&TokenKind::Newline);
-        
+
         Ok(Statement::Instruction(Instruction {
             opcode: opcode.to_uppercase(),
             argument,
@@ -294,7 +305,7 @@ impl Parser {
     /// Parse OR expression
     fn parse_or(&mut self) -> Result<Expression> {
         let mut expr = self.parse_xor()?;
-        
+
         while self.match_token(&TokenKind::BitOr) {
             let right = self.parse_xor()?;
             expr = Expression::BinaryOp {
@@ -303,14 +314,14 @@ impl Parser {
                 right: Box::new(right),
             };
         }
-        
+
         Ok(expr)
     }
 
     /// Parse XOR expression
     fn parse_xor(&mut self) -> Result<Expression> {
         let mut expr = self.parse_and()?;
-        
+
         while self.match_token(&TokenKind::BitXor) {
             let right = self.parse_and()?;
             expr = Expression::BinaryOp {
@@ -319,14 +330,14 @@ impl Parser {
                 right: Box::new(right),
             };
         }
-        
+
         Ok(expr)
     }
 
     /// Parse AND expression
     fn parse_and(&mut self) -> Result<Expression> {
         let mut expr = self.parse_shift()?;
-        
+
         while self.match_token(&TokenKind::BitAnd) {
             let right = self.parse_shift()?;
             expr = Expression::BinaryOp {
@@ -335,14 +346,14 @@ impl Parser {
                 right: Box::new(right),
             };
         }
-        
+
         Ok(expr)
     }
 
     /// Parse shift expression
     fn parse_shift(&mut self) -> Result<Expression> {
         let mut expr = self.parse_additive()?;
-        
+
         while let Some(op) = self.match_shift_op() {
             let right = self.parse_additive()?;
             expr = Expression::BinaryOp {
@@ -351,14 +362,14 @@ impl Parser {
                 right: Box::new(right),
             };
         }
-        
+
         Ok(expr)
     }
 
     /// Parse additive expression
     fn parse_additive(&mut self) -> Result<Expression> {
         let mut expr = self.parse_multiplicative()?;
-        
+
         while let Some(op) = self.match_additive_op() {
             let right = self.parse_multiplicative()?;
             expr = Expression::BinaryOp {
@@ -367,14 +378,14 @@ impl Parser {
                 right: Box::new(right),
             };
         }
-        
+
         Ok(expr)
     }
 
     /// Parse multiplicative expression
     fn parse_multiplicative(&mut self) -> Result<Expression> {
         let mut expr = self.parse_unary()?;
-        
+
         while let Some(op) = self.match_multiplicative_op() {
             let right = self.parse_unary()?;
             expr = Expression::BinaryOp {
@@ -383,7 +394,7 @@ impl Parser {
                 right: Box::new(right),
             };
         }
-        
+
         Ok(expr)
     }
 
@@ -399,7 +410,7 @@ impl Parser {
                 right: Box::new(expr),
             });
         }
-        
+
         // Handle label references
         if self.match_token(&TokenKind::At) {
             // Check for dotted label reference @.label
@@ -411,13 +422,13 @@ impl Parser {
                 return Ok(Expression::LabelRef(name));
             }
         }
-        
+
         // Handle parameter references
         if self.match_token(&TokenKind::Dollar) {
             let name = self.consume_identifier("Expected parameter name after $")?;
             return Ok(Expression::ParamRef(name));
         }
-        
+
         self.parse_primary()
     }
 
@@ -427,63 +438,66 @@ impl Parser {
         if let Some(num) = self.match_number() {
             return Ok(Expression::Number(num));
         }
-        
+
         // Strings
         if let Some(s) = self.match_string() {
             return Ok(Expression::String(s));
         }
-        
+
         // Parenthesized expression
         if self.match_token(&TokenKind::LParen) {
             let expr = self.parse_expression()?;
             self.consume(&TokenKind::RParen, "Expected ')' after expression")?;
             return Ok(expr);
         }
-        
+
         // Builtin functions (start with .)
         if self.match_token(&TokenKind::Dot) {
             let name = self.consume_identifier("Expected builtin function name after '.'")?;
             let full_name = format!(".{}", name);
-            
+
             // Builtin functions always have parentheses
             self.consume(&TokenKind::LParen, "Expected '(' after builtin function")?;
-            
+
             let mut args = Vec::new();
             while !self.check(&TokenKind::RParen) && !self.is_at_end() {
                 args.push(self.parse_expression()?);
-                
+
                 if !self.match_token(&TokenKind::Comma) {
                     break;
                 }
             }
-            
+
             self.consume(&TokenKind::RParen, "Expected ')' after function arguments")?;
-            
-            return Ok(Expression::FunctionCall { name: full_name, args });
+
+            return Ok(Expression::FunctionCall {
+                name: full_name,
+                args,
+            });
         }
-        
+
         // Identifiers (macros or regular functions)
         if let Some(name) = self.match_identifier() {
             // Check if it's a function call
             if self.match_token(&TokenKind::LParen) {
                 let mut args = Vec::new();
-                
+
                 while !self.check(&TokenKind::RParen) && !self.is_at_end() {
                     args.push(self.parse_expression()?);
-                    
+
                     if !self.match_token(&TokenKind::Comma) {
                         break;
                     }
                 }
-                
+
                 self.consume(&TokenKind::RParen, "Expected ')' after function arguments")?;
-                
+
                 return Ok(Expression::FunctionCall { name, args });
             } else {
                 return Ok(Expression::Identifier(name));
             }
         }
-        
+
         bail!("Expected expression, got {:?}", self.peek())
     }
 
@@ -649,9 +663,9 @@ mod tests {
         let source = "push 1\nadd\nstop";
         let parser = Parser::new(source);
         let program = parser.parse().unwrap();
-        
+
         assert_eq!(program.statements.len(), 3);
-        
+
         match &program.statements[0] {
             Statement::Instruction(inst) => {
                 assert_eq!(inst.opcode, "PUSH");
@@ -666,9 +680,9 @@ mod tests {
         let source = "start:\n  push 1\n.end:";
         let parser = Parser::new(source);
         let program = parser.parse().unwrap();
-        
+
         assert_eq!(program.statements.len(), 3);
-        
+
         match &program.statements[0] {
             Statement::Label(label) => {
                 assert_eq!(label.name, "start");
@@ -676,7 +690,7 @@ mod tests {
             }
             _ => panic!("Expected label"),
         }
-        
+
         match &program.statements[2] {
             Statement::Label(label) => {
                 assert_eq!(label.name, ".end");
@@ -691,16 +705,16 @@ mod tests {
         let source = "#define FOO = 42\n#define %bar(x) { push $x }";
         let parser = Parser::new(source);
         let program = parser.parse().unwrap();
-        
+
         assert_eq!(program.statements.len(), 2);
-        
+
         match &program.statements[0] {
             Statement::MacroDefinition(MacroDefinition::Expression { name, .. }) => {
                 assert_eq!(name, "FOO");
             }
             _ => panic!("Expected expression macro"),
         }
-        
+
         match &program.statements[1] {
             Statement::MacroDefinition(MacroDefinition::Instruction { name, params, .. }) => {
                 assert_eq!(name, "%bar");

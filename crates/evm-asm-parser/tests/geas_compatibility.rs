@@ -1,44 +1,60 @@
+use evm_asm_ast::{MacroDefinition, Statement};
 use evm_asm_parser::Parser;
-use evm_asm_ast::{Statement, MacroDefinition};
 
 #[test]
 fn test_comprehensive_geas_features() {
     let source = include_str!("../test_data/geas_comprehensive.eas");
     let parser = Parser::new(source);
     let result = parser.parse();
-    
+
     assert!(result.is_ok(), "Failed to parse: {:?}", result.err());
     let ast = result.unwrap();
-    
+
     // Count different types of statements
     let mut expression_macros = 0;
     let mut instruction_macros = 0;
     let mut instructions = 0;
     let mut labels = 0;
     let mut comments = 0;
-    
+
     for stmt in &ast.statements {
         match stmt {
-            Statement::MacroDefinition(MacroDefinition::Expression { .. }) => expression_macros += 1,
-            Statement::MacroDefinition(MacroDefinition::Instruction { .. }) => instruction_macros += 1,
+            Statement::MacroDefinition(MacroDefinition::Expression { .. }) => {
+                expression_macros += 1
+            }
+            Statement::MacroDefinition(MacroDefinition::Instruction { .. }) => {
+                instruction_macros += 1
+            }
             Statement::Instruction(_) => instructions += 1,
             Statement::Label(_) => labels += 1,
             Statement::Comment(_) => comments += 1,
             _ => {}
         }
     }
-    
+
     println!("Parsed geas comprehensive test:");
     println!("  Expression macros: {}", expression_macros);
     println!("  Instruction macros: {}", instruction_macros);
     println!("  Instructions: {}", instructions);
     println!("  Labels: {}", labels);
     println!("  Comments: {}", comments);
-    
+
     // Verify we found the expected counts
-    assert!(expression_macros >= 8, "Expected at least 8 expression macros, found {}", expression_macros);
-    assert!(instruction_macros >= 4, "Expected at least 4 instruction macros, found {}", instruction_macros);
-    assert!(instructions > 20, "Expected many instructions, found {}", instructions);
+    assert!(
+        expression_macros >= 8,
+        "Expected at least 8 expression macros, found {}",
+        expression_macros
+    );
+    assert!(
+        instruction_macros >= 4,
+        "Expected at least 4 instruction macros, found {}",
+        instruction_macros
+    );
+    assert!(
+        instructions > 20,
+        "Expected many instructions, found {}",
+        instructions
+    );
     assert!(labels >= 5, "Expected at least 5 labels, found {}", labels);
 }
 
@@ -183,30 +199,32 @@ fn test_complex_expressions() {
         ("push 5 * 6", true),
         ("push 100 / 10", true),
         ("push 17 % 5", true),
-        
         // Bit operations
         ("push 1 << 8", true),
         ("push 256 >> 4", true),
         ("push 0xff & 0x0f", true),
         ("push 0xf0 | 0x0f", true),
         ("push 0xff ^ 0xaa", true),
-        
         // Complex expressions
         ("push ((1 + 2) * 3)", true),
         ("push (10 + 20) * (30 - 10)", true),
         ("push (0xff << 8) & 0xff00", true),
-        
         // With macros
         ("#define X = 100\npush X + 50", true),
         ("#define add(a,b) = $a + $b\npush add(10, 20)", true),
     ];
-    
+
     for (source, should_succeed) in test_cases {
         let parser = Parser::new(source);
         let result = parser.parse();
-        
+
         if should_succeed {
-            assert!(result.is_ok(), "Failed to parse '{}': {:?}", source, result.err());
+            assert!(
+                result.is_ok(),
+                "Failed to parse '{}': {:?}",
+                source,
+                result.err()
+            );
         } else {
             assert!(result.is_err(), "Expected '{}' to fail parsing", source);
         }
@@ -218,16 +236,21 @@ fn test_builtin_functions() {
     let builtins = vec![
         (".abs(-100)", Some("100")),
         (".selector(\"transfer(address,uint256)\")", None), // Can't easily predict
-        (".keccak256(\"data\")", None), // Can't easily predict
-        (".sha256(\"data\")", None), // Can't easily predict
+        (".keccak256(\"data\")", None),                     // Can't easily predict
+        (".sha256(\"data\")", None),                        // Can't easily predict
         (".address(0x658bdf435d810c91414ec09147daa6db62406379)", None),
     ];
-    
+
     for (expr, _expected) in builtins {
         let source = format!("#define TEST = {}", expr);
         let parser = Parser::new(&source);
         let result = parser.parse();
-        assert!(result.is_ok(), "Failed to parse builtin {}: {:?}", expr, result.err());
+        assert!(
+            result.is_ok(),
+            "Failed to parse builtin {}: {:?}",
+            expr,
+            result.err()
+        );
     }
 }
 
@@ -261,5 +284,9 @@ main:
 
     let parser = Parser::new(source);
     let result = parser.parse();
-    assert!(result.is_ok(), "Failed to parse macro with labels: {:?}", result.err());
+    assert!(
+        result.is_ok(),
+        "Failed to parse macro with labels: {:?}",
+        result.err()
+    );
 }

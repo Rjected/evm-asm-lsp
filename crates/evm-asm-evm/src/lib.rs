@@ -1,10 +1,11 @@
 //! EVM opcode definitions and utilities
-//! 
+//!
 //! This module contains information about EVM opcodes, their properties,
 //! and which forks they were introduced or removed in.
 
-use once_cell::sync::Lazy;
 use std::collections::HashMap;
+
+use once_cell::sync::Lazy;
 
 /// Information about an EVM opcode
 #[derive(Debug, Clone)]
@@ -81,7 +82,16 @@ impl Fork {
 
 /// Helper macro to create opcode info with default None fields
 macro_rules! opcode {
-    ($opcode:expr, $name:expr, $inputs:expr, $outputs:expr, $gas:expr, $since:expr, $until:expr, $desc:expr) => {
+    (
+        $opcode:expr,
+        $name:expr,
+        $inputs:expr,
+        $outputs:expr,
+        $gas:expr,
+        $since:expr,
+        $until:expr,
+        $desc:expr
+    ) => {
         OpcodeInfo {
             opcode: $opcode,
             name: $name,
@@ -96,7 +106,19 @@ macro_rules! opcode {
             notes: None,
         }
     };
-    ($opcode:expr, $name:expr, $inputs:expr, $outputs:expr, $gas:expr, $since:expr, $until:expr, $desc:expr, $args:expr, $gas_calc:expr, $notes:expr) => {
+    (
+        $opcode:expr,
+        $name:expr,
+        $inputs:expr,
+        $outputs:expr,
+        $gas:expr,
+        $since:expr,
+        $until:expr,
+        $desc:expr,
+        $args:expr,
+        $gas_calc:expr,
+        $notes:expr
+    ) => {
         OpcodeInfo {
             opcode: $opcode,
             name: $name,
@@ -116,544 +138,985 @@ macro_rules! opcode {
 /// Global opcode table
 pub static OPCODES: Lazy<HashMap<String, OpcodeInfo>> = Lazy::new(|| {
     let mut opcodes = HashMap::new();
-    
+
     // Stack operations
-    opcodes.insert("PUSH0".to_string(), OpcodeInfo {
-        opcode: 0x5f,
-        name: "PUSH0",
-        inputs: 0,
-        outputs: 1,
-        gas: 2,
-        since: Fork::Shanghai,
-        until: None,
-        description: "Push zero onto the stack",
-        args_description: None,
-        gas_calculation: None,
-        notes: Some("More efficient than PUSH1 0x00"),
-    });
-    
-    for i in 1..=32 {
-        opcodes.insert(format!("PUSH{}", i), OpcodeInfo {
-            opcode: 0x60 + (i - 1) as u8,
-            name: Box::leak(format!("PUSH{}", i).into_boxed_str()),
+    opcodes.insert(
+        "PUSH0".to_string(),
+        OpcodeInfo {
+            opcode: 0x5f,
+            name: "PUSH0",
             inputs: 0,
+            outputs: 1,
+            gas: 2,
+            since: Fork::Shanghai,
+            until: None,
+            description: "Push zero onto the stack",
+            args_description: None,
+            gas_calculation: None,
+            notes: Some("More efficient than PUSH1 0x00"),
+        },
+    );
+
+    for i in 1..=32 {
+        opcodes.insert(
+            format!("PUSH{}", i),
+            OpcodeInfo {
+                opcode: 0x60 + (i - 1) as u8,
+                name: Box::leak(format!("PUSH{}", i).into_boxed_str()),
+                inputs: 0,
+                outputs: 1,
+                gas: 3,
+                since: Fork::Frontier,
+                until: None,
+                description: Box::leak(format!("Push {} byte item onto stack", i).into_boxed_str()),
+                args_description: Some(Box::leak(
+                    format!(
+                        "Requires {} byte{} immediate value after opcode",
+                        i,
+                        if i > 1 { "s" } else { "" }
+                    )
+                    .into_boxed_str(),
+                )),
+                gas_calculation: None,
+                notes: None,
+            },
+        );
+    }
+
+    opcodes.insert(
+        "POP".to_string(),
+        OpcodeInfo {
+            opcode: 0x50,
+            name: "POP",
+            inputs: 1,
+            outputs: 0,
+            gas: 2,
+            since: Fork::Frontier,
+            until: None,
+            description: "Remove item from stack",
+            args_description: Some("Pops: value"),
+            gas_calculation: None,
+            notes: None,
+        },
+    );
+
+    for i in 1..=16 {
+        opcodes.insert(
+            format!("DUP{}", i),
+            OpcodeInfo {
+                opcode: 0x80 + (i - 1) as u8,
+                name: Box::leak(format!("DUP{}", i).into_boxed_str()),
+                inputs: i,
+                outputs: i + 1,
+                gas: 3,
+                since: Fork::Frontier,
+                until: None,
+                description: Box::leak(format!("Duplicate {}th stack item", i).into_boxed_str()),
+                args_description: None,
+                gas_calculation: None,
+                notes: None,
+            },
+        );
+
+        opcodes.insert(
+            format!("SWAP{}", i),
+            OpcodeInfo {
+                opcode: 0x90 + (i - 1) as u8,
+                name: Box::leak(format!("SWAP{}", i).into_boxed_str()),
+                inputs: i + 1,
+                outputs: i + 1,
+                gas: 3,
+                since: Fork::Frontier,
+                until: None,
+                description: Box::leak(
+                    format!("Exchange 1st and {}th stack items", i + 1).into_boxed_str(),
+                ),
+                args_description: None,
+                gas_calculation: None,
+                notes: None,
+            },
+        );
+    }
+
+    // Arithmetic operations
+    opcodes.insert(
+        "ADD".to_string(),
+        OpcodeInfo {
+            opcode: 0x01,
+            name: "ADD",
+            inputs: 2,
             outputs: 1,
             gas: 3,
             since: Fork::Frontier,
             until: None,
-            description: Box::leak(format!("Push {} byte item onto stack", i).into_boxed_str()),
-            args_description: Some(Box::leak(format!("Requires {} byte{} immediate value after opcode", i, if i > 1 { "s" } else { "" }).into_boxed_str())),
+            description: "Addition operation",
+            args_description: Some("Inputs: a, b | Output: a + b"),
             gas_calculation: None,
-            notes: None,
-        });
-    }
-    
-    opcodes.insert("POP".to_string(), OpcodeInfo {
-        opcode: 0x50,
-        name: "POP",
-        inputs: 1,
-        outputs: 0,
-        gas: 2,
-        since: Fork::Frontier,
-        until: None,
-        description: "Remove item from stack",
-        args_description: Some("Pops: value"),
-        gas_calculation: None,
-        notes: None,
-    });
-    
-    for i in 1..=16 {
-        opcodes.insert(format!("DUP{}", i), OpcodeInfo {
-            opcode: 0x80 + (i - 1) as u8,
-            name: Box::leak(format!("DUP{}", i).into_boxed_str()),
-            inputs: i,
-            outputs: i + 1,
+            notes: Some("Result is mod 2^256"),
+        },
+    );
+
+    opcodes.insert(
+        "SUB".to_string(),
+        OpcodeInfo {
+            opcode: 0x03,
+            name: "SUB",
+            inputs: 2,
+            outputs: 1,
             gas: 3,
             since: Fork::Frontier,
             until: None,
-            description: Box::leak(format!("Duplicate {}th stack item", i).into_boxed_str()),
-            args_description: None,
+            description: "Subtraction operation",
+            args_description: Some("Inputs: a, b | Output: a - b"),
             gas_calculation: None,
-            notes: None,
-        });
-        
-        opcodes.insert(format!("SWAP{}", i), OpcodeInfo {
-            opcode: 0x90 + (i - 1) as u8,
-            name: Box::leak(format!("SWAP{}", i).into_boxed_str()),
-            inputs: i + 1,
-            outputs: i + 1,
-            gas: 3,
+            notes: Some("Result is mod 2^256"),
+        },
+    );
+
+    opcodes.insert(
+        "MUL".to_string(),
+        OpcodeInfo {
+            opcode: 0x02,
+            name: "MUL",
+            inputs: 2,
+            outputs: 1,
+            gas: 5,
             since: Fork::Frontier,
             until: None,
-            description: Box::leak(format!("Exchange 1st and {}th stack items", i + 1).into_boxed_str()),
-            args_description: None,
+            description: "Multiplication operation",
+            args_description: Some("Inputs: a, b | Output: a * b"),
             gas_calculation: None,
-            notes: None,
-        });
-    }
-    
-    // Arithmetic operations
-    opcodes.insert("ADD".to_string(), OpcodeInfo {
-        opcode: 0x01,
-        name: "ADD",
-        inputs: 2,
-        outputs: 1,
-        gas: 3,
-        since: Fork::Frontier,
-        until: None,
-        description: "Addition operation",
-        args_description: Some("Inputs: a, b | Output: a + b"),
-        gas_calculation: None,
-        notes: Some("Result is mod 2^256"),
-    });
-    
-    opcodes.insert("SUB".to_string(), OpcodeInfo {
-        opcode: 0x03,
-        name: "SUB",
-        inputs: 2,
-        outputs: 1,
-        gas: 3,
-        since: Fork::Frontier,
-        until: None,
-        description: "Subtraction operation",
-        args_description: Some("Inputs: a, b | Output: a - b"),
-        gas_calculation: None,
-        notes: Some("Result is mod 2^256"),
-    });
-    
-    opcodes.insert("MUL".to_string(), OpcodeInfo {
-        opcode: 0x02,
-        name: "MUL",
-        inputs: 2,
-        outputs: 1,
-        gas: 5,
-        since: Fork::Frontier,
-        until: None,
-        description: "Multiplication operation",
-        args_description: Some("Inputs: a, b | Output: a * b"),
-        gas_calculation: None,
-        notes: Some("Result is mod 2^256"),
-    });
-    
-    opcodes.insert("DIV".to_string(), OpcodeInfo {
-        opcode: 0x04,
-        name: "DIV",
-        inputs: 2,
-        outputs: 1,
-        gas: 5,
-        since: Fork::Frontier,
-        until: None,
-        description: "Integer division operation",
-        args_description: Some("Inputs: a, b | Output: a / b"),
-        gas_calculation: None,
-        notes: Some("Division by zero returns 0"),
-    });
-    
+            notes: Some("Result is mod 2^256"),
+        },
+    );
+
+    opcodes.insert(
+        "DIV".to_string(),
+        OpcodeInfo {
+            opcode: 0x04,
+            name: "DIV",
+            inputs: 2,
+            outputs: 1,
+            gas: 5,
+            since: Fork::Frontier,
+            until: None,
+            description: "Integer division operation",
+            args_description: Some("Inputs: a, b | Output: a / b"),
+            gas_calculation: None,
+            notes: Some("Division by zero returns 0"),
+        },
+    );
+
     // Bitwise operations
-    opcodes.insert("AND".to_string(), opcode!(
-        0x16, "AND", 2, 1, 3, Fork::Frontier, None,
-        "Bitwise AND operation",
-        Some("Inputs: a, b | Output: a & b"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("OR".to_string(), opcode!(
-        0x17, "OR", 2, 1, 3, Fork::Frontier, None,
-        "Bitwise OR operation",
-        Some("Inputs: a, b | Output: a | b"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("XOR".to_string(), opcode!(
-        0x18, "XOR", 2, 1, 3, Fork::Frontier, None,
-        "Bitwise XOR operation",
-        Some("Inputs: a, b | Output: a ^ b"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("NOT".to_string(), opcode!(
-        0x19, "NOT", 1, 1, 3, Fork::Frontier, None,
-        "Bitwise NOT operation",
-        Some("Input: a | Output: ~a"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("BYTE".to_string(), opcode!(
-        0x1a, "BYTE", 2, 1, 3, Fork::Frontier, None,
-        "Retrieve single byte from word",
-        Some("Inputs: index, value | Output: byte at index from value"),
-        None,
-        Some("Returns 0 if index >= 32")
-    ));
-    
-    opcodes.insert("SHL".to_string(), opcode!(
-        0x1b, "SHL", 2, 1, 3, Fork::Constantinople, None,
-        "Shift left",
-        Some("Inputs: shift, value | Output: value << shift"),
-        None,
-        Some("Shift amount is in bits")
-    ));
-    
-    opcodes.insert("SHR".to_string(), opcode!(
-        0x1c, "SHR", 2, 1, 3, Fork::Constantinople, None,
-        "Logical shift right",
-        Some("Inputs: shift, value | Output: value >> shift"),
-        None,
-        Some("Shift amount is in bits, fills with zeros")
-    ));
-    
-    opcodes.insert("SAR".to_string(), opcode!(
-        0x1d, "SAR", 2, 1, 3, Fork::Constantinople, None,
-        "Arithmetic shift right",
-        Some("Inputs: shift, value | Output: value >> shift (signed)"),
-        None,
-        Some("Preserves sign bit")
-    ));
+    opcodes.insert(
+        "AND".to_string(),
+        opcode!(
+            0x16,
+            "AND",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Bitwise AND operation",
+            Some("Inputs: a, b | Output: a & b"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "OR".to_string(),
+        opcode!(
+            0x17,
+            "OR",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Bitwise OR operation",
+            Some("Inputs: a, b | Output: a | b"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "XOR".to_string(),
+        opcode!(
+            0x18,
+            "XOR",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Bitwise XOR operation",
+            Some("Inputs: a, b | Output: a ^ b"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "NOT".to_string(),
+        opcode!(
+            0x19,
+            "NOT",
+            1,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Bitwise NOT operation",
+            Some("Input: a | Output: ~a"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "BYTE".to_string(),
+        opcode!(
+            0x1a,
+            "BYTE",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Retrieve single byte from word",
+            Some("Inputs: index, value | Output: byte at index from value"),
+            None,
+            Some("Returns 0 if index >= 32")
+        ),
+    );
+
+    opcodes.insert(
+        "SHL".to_string(),
+        opcode!(
+            0x1b,
+            "SHL",
+            2,
+            1,
+            3,
+            Fork::Constantinople,
+            None,
+            "Shift left",
+            Some("Inputs: shift, value | Output: value << shift"),
+            None,
+            Some("Shift amount is in bits")
+        ),
+    );
+
+    opcodes.insert(
+        "SHR".to_string(),
+        opcode!(
+            0x1c,
+            "SHR",
+            2,
+            1,
+            3,
+            Fork::Constantinople,
+            None,
+            "Logical shift right",
+            Some("Inputs: shift, value | Output: value >> shift"),
+            None,
+            Some("Shift amount is in bits, fills with zeros")
+        ),
+    );
+
+    opcodes.insert(
+        "SAR".to_string(),
+        opcode!(
+            0x1d,
+            "SAR",
+            2,
+            1,
+            3,
+            Fork::Constantinople,
+            None,
+            "Arithmetic shift right",
+            Some("Inputs: shift, value | Output: value >> shift (signed)"),
+            None,
+            Some("Preserves sign bit")
+        ),
+    );
 
     // Comparison & Logic
-    opcodes.insert("LT".to_string(), opcode!(
-        0x10, "LT", 2, 1, 3, Fork::Frontier, None,
-        "Less-than comparison",
-        Some("Inputs: a, b | Output: 1 if a < b, 0 otherwise"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("GT".to_string(), opcode!(
-        0x11, "GT", 2, 1, 3, Fork::Frontier, None,
-        "Greater-than comparison",
-        Some("Inputs: a, b | Output: 1 if a > b, 0 otherwise"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("SLT".to_string(), opcode!(
-        0x12, "SLT", 2, 1, 3, Fork::Frontier, None,
-        "Signed less-than comparison",
-        Some("Inputs: a, b | Output: 1 if a < b (signed), 0 otherwise"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("SGT".to_string(), opcode!(
-        0x13, "SGT", 2, 1, 3, Fork::Frontier, None,
-        "Signed greater-than comparison",
-        Some("Inputs: a, b | Output: 1 if a > b (signed), 0 otherwise"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("EQ".to_string(), opcode!(
-        0x14, "EQ", 2, 1, 3, Fork::Frontier, None,
-        "Equality comparison",
-        Some("Inputs: a, b | Output: 1 if a == b, 0 otherwise"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("ISZERO".to_string(), opcode!(
-        0x15, "ISZERO", 1, 1, 3, Fork::Frontier, None,
-        "Check if equal to zero",
-        Some("Input: a | Output: 1 if a == 0, 0 otherwise"),
-        None,
-        None
-    ));
-    
+    opcodes.insert(
+        "LT".to_string(),
+        opcode!(
+            0x10,
+            "LT",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Less-than comparison",
+            Some("Inputs: a, b | Output: 1 if a < b, 0 otherwise"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "GT".to_string(),
+        opcode!(
+            0x11,
+            "GT",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Greater-than comparison",
+            Some("Inputs: a, b | Output: 1 if a > b, 0 otherwise"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "SLT".to_string(),
+        opcode!(
+            0x12,
+            "SLT",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Signed less-than comparison",
+            Some("Inputs: a, b | Output: 1 if a < b (signed), 0 otherwise"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "SGT".to_string(),
+        opcode!(
+            0x13,
+            "SGT",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Signed greater-than comparison",
+            Some("Inputs: a, b | Output: 1 if a > b (signed), 0 otherwise"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "EQ".to_string(),
+        opcode!(
+            0x14,
+            "EQ",
+            2,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Equality comparison",
+            Some("Inputs: a, b | Output: 1 if a == b, 0 otherwise"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "ISZERO".to_string(),
+        opcode!(
+            0x15,
+            "ISZERO",
+            1,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Check if equal to zero",
+            Some("Input: a | Output: 1 if a == 0, 0 otherwise"),
+            None,
+            None
+        ),
+    );
+
     // Memory operations
-    opcodes.insert("MLOAD".to_string(), OpcodeInfo {
-        opcode: 0x51,
-        name: "MLOAD",
-        inputs: 1,
-        outputs: 1,
-        gas: 3,
-        since: Fork::Frontier,
-        until: None,
-        description: "Load word from memory",
-        args_description: Some("Input: offset | Output: value"),
-        gas_calculation: Some("3 + memory_expansion_cost"),
-        notes: Some("Reads 32 bytes starting at offset"),
-    });
-    
-    opcodes.insert("MSTORE".to_string(), OpcodeInfo {
-        opcode: 0x52,
-        name: "MSTORE",
-        inputs: 2,
-        outputs: 0,
-        gas: 3,
-        since: Fork::Frontier,
-        until: None,
-        description: "Save word to memory",
-        args_description: Some("Inputs: offset, value"),
-        gas_calculation: Some("3 + memory_expansion_cost"),
-        notes: Some("Writes 32 bytes starting at offset"),
-    });
-    
+    opcodes.insert(
+        "MLOAD".to_string(),
+        OpcodeInfo {
+            opcode: 0x51,
+            name: "MLOAD",
+            inputs: 1,
+            outputs: 1,
+            gas: 3,
+            since: Fork::Frontier,
+            until: None,
+            description: "Load word from memory",
+            args_description: Some("Input: offset | Output: value"),
+            gas_calculation: Some("3 + memory_expansion_cost"),
+            notes: Some("Reads 32 bytes starting at offset"),
+        },
+    );
+
+    opcodes.insert(
+        "MSTORE".to_string(),
+        OpcodeInfo {
+            opcode: 0x52,
+            name: "MSTORE",
+            inputs: 2,
+            outputs: 0,
+            gas: 3,
+            since: Fork::Frontier,
+            until: None,
+            description: "Save word to memory",
+            args_description: Some("Inputs: offset, value"),
+            gas_calculation: Some("3 + memory_expansion_cost"),
+            notes: Some("Writes 32 bytes starting at offset"),
+        },
+    );
+
     // Storage operations
-    opcodes.insert("SLOAD".to_string(), OpcodeInfo {
-        opcode: 0x54,
-        name: "SLOAD",
-        inputs: 1,
-        outputs: 1,
-        gas: 800,
-        since: Fork::Frontier,
-        until: None,
-        description: "Load word from storage",
-        args_description: Some("Input: key | Output: value"),
-        gas_calculation: Some("2100 (cold) or 100 (warm) since Berlin"),
-        notes: Some("Gas cost depends on access list and prior access"),
-    });
-    
-    opcodes.insert("SSTORE".to_string(), OpcodeInfo {
-        opcode: 0x55,
-        name: "SSTORE",
-        inputs: 2,
-        outputs: 0,
-        gas: 20000,
-        since: Fork::Frontier,
-        until: None,
-        description: "Save word to storage",
-        args_description: Some("Inputs: key, value"),
-        gas_calculation: Some("20000 (set), 5000 (reset), 2900 (unchanged) + cold/warm costs"),
-        notes: Some("Gas refunds possible when clearing storage"),
-    });
-    
+    opcodes.insert(
+        "SLOAD".to_string(),
+        OpcodeInfo {
+            opcode: 0x54,
+            name: "SLOAD",
+            inputs: 1,
+            outputs: 1,
+            gas: 800,
+            since: Fork::Frontier,
+            until: None,
+            description: "Load word from storage",
+            args_description: Some("Input: key | Output: value"),
+            gas_calculation: Some("2100 (cold) or 100 (warm) since Berlin"),
+            notes: Some("Gas cost depends on access list and prior access"),
+        },
+    );
+
+    opcodes.insert(
+        "SSTORE".to_string(),
+        OpcodeInfo {
+            opcode: 0x55,
+            name: "SSTORE",
+            inputs: 2,
+            outputs: 0,
+            gas: 20000,
+            since: Fork::Frontier,
+            until: None,
+            description: "Save word to storage",
+            args_description: Some("Inputs: key, value"),
+            gas_calculation: Some("20000 (set), 5000 (reset), 2900 (unchanged) + cold/warm costs"),
+            notes: Some("Gas refunds possible when clearing storage"),
+        },
+    );
+
     // Flow control
-    opcodes.insert("JUMP".to_string(), opcode!(
-        0x56, "JUMP", 1, 0, 8, Fork::Frontier, None,
-        "Alter the program counter",
-        Some("Input: destination | Jumps to destination if valid JUMPDEST"),
-        None,
-        Some("Destination must be a JUMPDEST instruction")
-    ));
-    
-    opcodes.insert("JUMPI".to_string(), opcode!(
-        0x57, "JUMPI", 2, 0, 10, Fork::Frontier, None,
-        "Conditionally alter the program counter",
-        Some("Inputs: destination, condition | Jumps if condition != 0"),
-        None,
-        Some("Destination must be a JUMPDEST instruction")
-    ));
-    
-    opcodes.insert("JUMPDEST".to_string(), opcode!(
-        0x5b, "JUMPDEST", 0, 0, 1, Fork::Frontier, None,
-        "Mark a valid destination for jumps"
-    ));
-    
+    opcodes.insert(
+        "JUMP".to_string(),
+        opcode!(
+            0x56,
+            "JUMP",
+            1,
+            0,
+            8,
+            Fork::Frontier,
+            None,
+            "Alter the program counter",
+            Some("Input: destination | Jumps to destination if valid JUMPDEST"),
+            None,
+            Some("Destination must be a JUMPDEST instruction")
+        ),
+    );
+
+    opcodes.insert(
+        "JUMPI".to_string(),
+        opcode!(
+            0x57,
+            "JUMPI",
+            2,
+            0,
+            10,
+            Fork::Frontier,
+            None,
+            "Conditionally alter the program counter",
+            Some("Inputs: destination, condition | Jumps if condition != 0"),
+            None,
+            Some("Destination must be a JUMPDEST instruction")
+        ),
+    );
+
+    opcodes.insert(
+        "JUMPDEST".to_string(),
+        opcode!(
+            0x5b,
+            "JUMPDEST",
+            0,
+            0,
+            1,
+            Fork::Frontier,
+            None,
+            "Mark a valid destination for jumps"
+        ),
+    );
+
     // More arithmetic operations
-    opcodes.insert("MOD".to_string(), opcode!(
-        0x06, "MOD", 2, 1, 5, Fork::Frontier, None,
-        "Modulo operation",
-        Some("Inputs: a, b | Output: a % b"),
-        None,
-        Some("Result is 0 if b is 0")
-    ));
-    
-    opcodes.insert("SMOD".to_string(), opcode!(
-        0x07, "SMOD", 2, 1, 5, Fork::Frontier, None,
-        "Signed modulo operation",
-        Some("Inputs: a, b | Output: a % b (signed)"),
-        None,
-        Some("Result is 0 if b is 0")
-    ));
-    
-    opcodes.insert("ADDMOD".to_string(), opcode!(
-        0x08, "ADDMOD", 3, 1, 8, Fork::Frontier, None,
-        "Addition modulo operation",
-        Some("Inputs: a, b, n | Output: (a + b) % n"),
-        None,
-        Some("Result is 0 if n is 0")
-    ));
-    
-    opcodes.insert("MULMOD".to_string(), opcode!(
-        0x09, "MULMOD", 3, 1, 8, Fork::Frontier, None,
-        "Multiplication modulo operation",
-        Some("Inputs: a, b, n | Output: (a * b) % n"),
-        None,
-        Some("Result is 0 if n is 0")
-    ));
-    
-    opcodes.insert("EXP".to_string(), opcode!(
-        0x0a, "EXP", 2, 1, 10, Fork::Frontier, None,
-        "Exponential operation",
-        Some("Inputs: base, exponent | Output: base ^ exponent"),
-        Some("10 + 50 * byte_size_of(exponent)"),
-        Some("Result is mod 2^256")
-    ));
-    
-    opcodes.insert("SIGNEXTEND".to_string(), opcode!(
-        0x0b, "SIGNEXTEND", 2, 1, 5, Fork::Frontier, None,
-        "Sign extend operation",
-        Some("Inputs: byte_size, value | Output: sign extended value"),
-        None,
-        Some("Extends sign bit of byte_size'th byte")
-    ));
+    opcodes.insert(
+        "MOD".to_string(),
+        opcode!(
+            0x06,
+            "MOD",
+            2,
+            1,
+            5,
+            Fork::Frontier,
+            None,
+            "Modulo operation",
+            Some("Inputs: a, b | Output: a % b"),
+            None,
+            Some("Result is 0 if b is 0")
+        ),
+    );
+
+    opcodes.insert(
+        "SMOD".to_string(),
+        opcode!(
+            0x07,
+            "SMOD",
+            2,
+            1,
+            5,
+            Fork::Frontier,
+            None,
+            "Signed modulo operation",
+            Some("Inputs: a, b | Output: a % b (signed)"),
+            None,
+            Some("Result is 0 if b is 0")
+        ),
+    );
+
+    opcodes.insert(
+        "ADDMOD".to_string(),
+        opcode!(
+            0x08,
+            "ADDMOD",
+            3,
+            1,
+            8,
+            Fork::Frontier,
+            None,
+            "Addition modulo operation",
+            Some("Inputs: a, b, n | Output: (a + b) % n"),
+            None,
+            Some("Result is 0 if n is 0")
+        ),
+    );
+
+    opcodes.insert(
+        "MULMOD".to_string(),
+        opcode!(
+            0x09,
+            "MULMOD",
+            3,
+            1,
+            8,
+            Fork::Frontier,
+            None,
+            "Multiplication modulo operation",
+            Some("Inputs: a, b, n | Output: (a * b) % n"),
+            None,
+            Some("Result is 0 if n is 0")
+        ),
+    );
+
+    opcodes.insert(
+        "EXP".to_string(),
+        opcode!(
+            0x0a,
+            "EXP",
+            2,
+            1,
+            10,
+            Fork::Frontier,
+            None,
+            "Exponential operation",
+            Some("Inputs: base, exponent | Output: base ^ exponent"),
+            Some("10 + 50 * byte_size_of(exponent)"),
+            Some("Result is mod 2^256")
+        ),
+    );
+
+    opcodes.insert(
+        "SIGNEXTEND".to_string(),
+        opcode!(
+            0x0b,
+            "SIGNEXTEND",
+            2,
+            1,
+            5,
+            Fork::Frontier,
+            None,
+            "Sign extend operation",
+            Some("Inputs: byte_size, value | Output: sign extended value"),
+            None,
+            Some("Extends sign bit of byte_size'th byte")
+        ),
+    );
 
     // Environmental information
-    opcodes.insert("ADDRESS".to_string(), opcode!(
-        0x30, "ADDRESS", 0, 1, 2, Fork::Frontier, None,
-        "Get address of currently executing account",
-        Some("Output: current contract address"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("BALANCE".to_string(), opcode!(
-        0x31, "BALANCE", 1, 1, 700, Fork::Frontier, None,
-        "Get balance of account",
-        Some("Input: address | Output: balance in wei"),
-        Some("2600 (cold) or 100 (warm) since Berlin"),
-        None
-    ));
-    
-    opcodes.insert("ORIGIN".to_string(), opcode!(
-        0x32, "ORIGIN", 0, 1, 2, Fork::Frontier, None,
-        "Get transaction origin",
-        Some("Output: address that initiated the transaction"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("CALLER".to_string(), opcode!(
-        0x33, "CALLER", 0, 1, 2, Fork::Frontier, None,
-        "Get caller address",
-        Some("Output: address of the account that started this execution"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("CALLVALUE".to_string(), opcode!(
-        0x34, "CALLVALUE", 0, 1, 2, Fork::Frontier, None,
-        "Get deposited value by the instruction/transaction responsible for this execution",
-        Some("Output: wei value sent with this call"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("CALLDATALOAD".to_string(), opcode!(
-        0x35, "CALLDATALOAD", 1, 1, 3, Fork::Frontier, None,
-        "Get input data of current environment",
-        Some("Input: offset | Output: 32 bytes of calldata starting at offset"),
-        None,
-        Some("Pads with zeros if reading past end of calldata")
-    ));
-    
-    opcodes.insert("CALLDATASIZE".to_string(), opcode!(
-        0x36, "CALLDATASIZE", 0, 1, 2, Fork::Frontier, None,
-        "Get size of input data in current environment",
-        Some("Output: size of calldata in bytes"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("CALLDATACOPY".to_string(), opcode!(
-        0x37, "CALLDATACOPY", 3, 0, 3, Fork::Frontier, None,
-        "Copy input data to memory",
-        Some("Inputs: destOffset, offset, size | Copies calldata[offset:offset+size] to memory[destOffset:]"),
-        Some("3 + 3 * (size + 31) / 32 + memory_expansion_cost"),
-        None
-    ));
-    
-    opcodes.insert("CODESIZE".to_string(), opcode!(
-        0x38, "CODESIZE", 0, 1, 2, Fork::Frontier, None,
-        "Get size of code running in current environment",
-        Some("Output: size of the current contract's code in bytes"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("CODECOPY".to_string(), opcode!(
-        0x39, "CODECOPY", 3, 0, 3, Fork::Frontier, None,
-        "Copy code to memory",
-        Some("Inputs: destOffset, offset, size | Copies code[offset:offset+size] to memory[destOffset:]"),
-        Some("3 + 3 * (size + 31) / 32 + memory_expansion_cost"),
-        None
-    ));
-    
+    opcodes.insert(
+        "ADDRESS".to_string(),
+        opcode!(
+            0x30,
+            "ADDRESS",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get address of currently executing account",
+            Some("Output: current contract address"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "BALANCE".to_string(),
+        opcode!(
+            0x31,
+            "BALANCE",
+            1,
+            1,
+            700,
+            Fork::Frontier,
+            None,
+            "Get balance of account",
+            Some("Input: address | Output: balance in wei"),
+            Some("2600 (cold) or 100 (warm) since Berlin"),
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "ORIGIN".to_string(),
+        opcode!(
+            0x32,
+            "ORIGIN",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get transaction origin",
+            Some("Output: address that initiated the transaction"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "CALLER".to_string(),
+        opcode!(
+            0x33,
+            "CALLER",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get caller address",
+            Some("Output: address of the account that started this execution"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "CALLVALUE".to_string(),
+        opcode!(
+            0x34,
+            "CALLVALUE",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get deposited value by the instruction/transaction responsible for this execution",
+            Some("Output: wei value sent with this call"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "CALLDATALOAD".to_string(),
+        opcode!(
+            0x35,
+            "CALLDATALOAD",
+            1,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Get input data of current environment",
+            Some("Input: offset | Output: 32 bytes of calldata starting at offset"),
+            None,
+            Some("Pads with zeros if reading past end of calldata")
+        ),
+    );
+
+    opcodes.insert(
+        "CALLDATASIZE".to_string(),
+        opcode!(
+            0x36,
+            "CALLDATASIZE",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get size of input data in current environment",
+            Some("Output: size of calldata in bytes"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "CALLDATACOPY".to_string(),
+        opcode!(
+            0x37,
+            "CALLDATACOPY",
+            3,
+            0,
+            3,
+            Fork::Frontier,
+            None,
+            "Copy input data to memory",
+            Some(
+                "Inputs: destOffset, offset, size | Copies calldata[offset:offset+size] to \
+                 memory[destOffset:]"
+            ),
+            Some("3 + 3 * (size + 31) / 32 + memory_expansion_cost"),
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "CODESIZE".to_string(),
+        opcode!(
+            0x38,
+            "CODESIZE",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get size of code running in current environment",
+            Some("Output: size of the current contract's code in bytes"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "CODECOPY".to_string(),
+        opcode!(
+            0x39,
+            "CODECOPY",
+            3,
+            0,
+            3,
+            Fork::Frontier,
+            None,
+            "Copy code to memory",
+            Some(
+                "Inputs: destOffset, offset, size | Copies code[offset:offset+size] to \
+                 memory[destOffset:]"
+            ),
+            Some("3 + 3 * (size + 31) / 32 + memory_expansion_cost"),
+            None
+        ),
+    );
+
     // Block information
-    opcodes.insert("TIMESTAMP".to_string(), opcode!(
-        0x42, "TIMESTAMP", 0, 1, 2, Fork::Frontier, None,
-        "Get the block's timestamp",
-        Some("Output: current block timestamp in seconds since epoch"),
-        None,
-        None
-    ));
-    
-    opcodes.insert("CHAINID".to_string(), opcode!(
-        0x46, "CHAINID", 0, 1, 2, Fork::Istanbul, None,
-        "Get the chain ID",
-        Some("Output: chain ID (1 for mainnet, 11155111 for Sepolia, etc.)"),
-        None,
-        None
-    ));
-    
+    opcodes.insert(
+        "TIMESTAMP".to_string(),
+        opcode!(
+            0x42,
+            "TIMESTAMP",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get the block's timestamp",
+            Some("Output: current block timestamp in seconds since epoch"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "CHAINID".to_string(),
+        opcode!(
+            0x46,
+            "CHAINID",
+            0,
+            1,
+            2,
+            Fork::Istanbul,
+            None,
+            "Get the chain ID",
+            Some("Output: chain ID (1 for mainnet, 11155111 for Sepolia, etc.)"),
+            None,
+            None
+        ),
+    );
+
     // System operations
-    opcodes.insert("STOP".to_string(), opcode!(
-        0x00, "STOP", 0, 0, 0, Fork::Frontier, None,
-        "Halts execution"
-    ));
-    
-    opcodes.insert("RETURN".to_string(), opcode!(
-        0xf3, "RETURN", 2, 0, 0, Fork::Frontier, None,
-        "Halt execution returning output data",
-        Some("Inputs: offset, size | Returns memory[offset:offset+size]"),
-        Some("gas + memory_expansion_cost"),
-        None
-    ));
-    
-    opcodes.insert("REVERT".to_string(), opcode!(
-        0xfd, "REVERT", 2, 0, 0, Fork::Byzantium, None,
-        "Halt execution reverting state changes",
-        Some("Inputs: offset, size | Reverts with memory[offset:offset+size]"),
-        Some("gas + memory_expansion_cost"),
-        Some("All state changes are reverted, remaining gas is refunded")
-    ));
-    
-    opcodes.insert("SELFDESTRUCT".to_string(), opcode!(
-        0xff, "SELFDESTRUCT", 1, 0, 5000, Fork::Frontier, Some(Fork::Cancun),
-        "Destroy contract and send funds (deprecated)",
-        Some("Input: recipient address | Sends all ETH to recipient"),
-        Some("5000 + 25000 if recipient doesn't exist"),
-        Some("Deprecated in Cancun, replaced by SENDALL")
-    ));
-    
-    opcodes.insert("SENDALL".to_string(), opcode!(
-        0xff, "SENDALL", 1, 0, 5000, Fork::Cancun, None,
-        "Send all funds to address",
-        Some("Input: recipient address | Sends all ETH to recipient"),
-        None,
-        Some("Replacement for SELFDESTRUCT, no longer destroys contract")
-    ));
-    
+    opcodes.insert(
+        "STOP".to_string(),
+        opcode!(
+            0x00,
+            "STOP",
+            0,
+            0,
+            0,
+            Fork::Frontier,
+            None,
+            "Halts execution"
+        ),
+    );
+
+    opcodes.insert(
+        "RETURN".to_string(),
+        opcode!(
+            0xf3,
+            "RETURN",
+            2,
+            0,
+            0,
+            Fork::Frontier,
+            None,
+            "Halt execution returning output data",
+            Some("Inputs: offset, size | Returns memory[offset:offset+size]"),
+            Some("gas + memory_expansion_cost"),
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "REVERT".to_string(),
+        opcode!(
+            0xfd,
+            "REVERT",
+            2,
+            0,
+            0,
+            Fork::Byzantium,
+            None,
+            "Halt execution reverting state changes",
+            Some("Inputs: offset, size | Reverts with memory[offset:offset+size]"),
+            Some("gas + memory_expansion_cost"),
+            Some("All state changes are reverted, remaining gas is refunded")
+        ),
+    );
+
+    opcodes.insert(
+        "SELFDESTRUCT".to_string(),
+        opcode!(
+            0xff,
+            "SELFDESTRUCT",
+            1,
+            0,
+            5000,
+            Fork::Frontier,
+            Some(Fork::Cancun),
+            "Destroy contract and send funds (deprecated)",
+            Some("Input: recipient address | Sends all ETH to recipient"),
+            Some("5000 + 25000 if recipient doesn't exist"),
+            Some("Deprecated in Cancun, replaced by SENDALL")
+        ),
+    );
+
+    opcodes.insert(
+        "SENDALL".to_string(),
+        opcode!(
+            0xff,
+            "SENDALL",
+            1,
+            0,
+            5000,
+            Fork::Cancun,
+            None,
+            "Send all funds to address",
+            Some("Input: recipient address | Sends all ETH to recipient"),
+            None,
+            Some("Replacement for SELFDESTRUCT, no longer destroys contract")
+        ),
+    );
+
     // Keccak
-    opcodes.insert("SHA3".to_string(), opcode!(
-        0x20, "SHA3", 2, 1, 30, Fork::Frontier, None,
-        "Compute Keccak-256 hash",
-        Some("Inputs: offset, size | Output: keccak256(memory[offset:offset+size])"),
-        Some("30 + 6 * (size + 31) / 32 + memory_expansion_cost"),
-        Some("Despite the name, this is Keccak-256, not SHA3-256")
-    ));
-    
-    opcodes.insert("KECCAK256".to_string(), opcode!(
-        0x20, "KECCAK256", 2, 1, 30, Fork::Frontier, None,
-        "Compute Keccak-256 hash",
-        Some("Inputs: offset, size | Output: keccak256(memory[offset:offset+size])"),
-        Some("30 + 6 * (size + 31) / 32 + memory_expansion_cost"),
-        Some("Alias for SHA3")
-    ));
-    
+    opcodes.insert(
+        "SHA3".to_string(),
+        opcode!(
+            0x20,
+            "SHA3",
+            2,
+            1,
+            30,
+            Fork::Frontier,
+            None,
+            "Compute Keccak-256 hash",
+            Some("Inputs: offset, size | Output: keccak256(memory[offset:offset+size])"),
+            Some("30 + 6 * (size + 31) / 32 + memory_expansion_cost"),
+            Some("Despite the name, this is Keccak-256, not SHA3-256")
+        ),
+    );
+
+    opcodes.insert(
+        "KECCAK256".to_string(),
+        opcode!(
+            0x20,
+            "KECCAK256",
+            2,
+            1,
+            30,
+            Fork::Frontier,
+            None,
+            "Compute Keccak-256 hash",
+            Some("Inputs: offset, size | Output: keccak256(memory[offset:offset+size])"),
+            Some("30 + 6 * (size + 31) / 32 + memory_expansion_cost"),
+            Some("Alias for SHA3")
+        ),
+    );
+
     // Add aliases for PUSH without number
-    opcodes.insert("PUSH".to_string(), opcode!(
-        0x60, "PUSH", 0, 1, 3, Fork::Frontier, None,
-        "Push item onto stack (variable size)",
-        Some("Requires immediate value | Assembler determines size"),
-        None,
-        Some("Size is automatically determined based on the value")
-    ));
-    
+    opcodes.insert(
+        "PUSH".to_string(),
+        opcode!(
+            0x60,
+            "PUSH",
+            0,
+            1,
+            3,
+            Fork::Frontier,
+            None,
+            "Push item onto stack (variable size)",
+            Some("Requires immediate value | Assembler determines size"),
+            None,
+            Some("Size is automatically determined based on the value")
+        ),
+    );
+
     opcodes
 });
 

@@ -1,14 +1,17 @@
 //! Integration tests for the EVM ASM LSP
 
-use std::process::{Command, Stdio};
-use std::io::{Write, BufRead, BufReader};
+use std::{
+    io::{BufRead, BufReader, Write},
+    process::{Command, Stdio},
+};
+
 use serde_json::json;
 
 #[test]
 fn test_lsp_hover() {
     // This is a simplified test - in practice you'd use a proper LSP test framework
     println!("Testing LSP hover functionality...");
-    
+
     // Parse a sample file
     let source = r#"
         push 1
@@ -16,11 +19,11 @@ fn test_lsp_hover() {
         add
         mstore
     "#;
-    
+
     // Test that opcodes are recognized
     assert!(source.contains("push"));
     assert!(source.contains("mstore"));
-    
+
     println!("✓ Basic parsing test passed");
 }
 
@@ -32,7 +35,7 @@ fn test_diagnostics() {
         .dotted_label:
         jump @.dotted_label  ; This should also error (can't jump to dotted labels)
     "#;
-    
+
     // In a real test, we'd parse this and check for diagnostics
     println!("✓ Diagnostic test structure verified");
 }

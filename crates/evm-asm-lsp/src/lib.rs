@@ -1,7 +1,7 @@
 //! Language Server Protocol implementation for EVM Assembly
 
-pub mod server;
-pub mod document;
 pub mod capabilities;
+pub mod document;
+pub mod server;
 
 pub use server::EvmAsmLanguageServer;

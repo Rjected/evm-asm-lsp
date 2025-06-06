@@ -19,29 +19,29 @@ fn test_constant_evaluation_with_dependencies() {
 
     let parser = Parser::new(source);
     let ast = parser.parse().expect("Failed to parse");
-    
+
     let constants = evaluate_constants(&ast);
-    
+
     // Check MAX_SUPPLY
     assert!(constants.contains_key("MAX_SUPPLY"));
     assert_eq!(constants["MAX_SUPPLY"], Value::Number(1000000));
-    
+
     // Check FEE calculation: 1000000 * 10 / 100 = 100000
     assert!(constants.contains_key("FEE"));
     assert_eq!(constants["FEE"], Value::Number(100000));
-    
+
     // Check RESULT: 100 * 3 = 300
     assert!(constants.contains_key("RESULT"));
     assert_eq!(constants["RESULT"], Value::Number(300));
-    
+
     // Check SHIFTED: 0xFF << 8 = 0xFF00
     assert!(constants.contains_key("SHIFTED"));
     assert_eq!(constants["SHIFTED"], Value::Number(0xFF00));
-    
+
     // Check COMPLEX: (10 + 20) * 30 = 900
     assert!(constants.contains_key("COMPLEX"));
     assert_eq!(constants["COMPLEX"], Value::Number(900));
-    
+
     println!("All constant evaluations passed!");
     println!("\nEvaluated constants:");
     for (name, value) in &constants {

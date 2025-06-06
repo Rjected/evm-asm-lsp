@@ -1,7 +1,8 @@
 //! Expression evaluator for computing constant values
 
-use evm_asm_ast::{BinaryOperator, Expression, MacroDefinition, Program, Statement};
 use std::collections::HashMap;
+
+use evm_asm_ast::{BinaryOperator, Expression, MacroDefinition, Program, Statement};
 
 /// Represents a computed value
 #[derive(Debug, Clone, PartialEq)]
@@ -48,7 +49,7 @@ impl ExpressionEvaluator {
     /// Build the evaluator from a program
     pub fn from_program(program: &Program) -> Self {
         let mut evaluator = Self::new();
-        
+
         // First pass: collect all expression macros
         for stmt in &program.statements {
             if let Statement::MacroDefinition(MacroDefinition::Expression {
@@ -64,10 +65,10 @@ impl ExpressionEvaluator {
                 }
             }
         }
-        
+
         // Resolve all constants (multiple passes for dependencies)
         evaluator.resolve_all();
-        
+
         evaluator
     }
 
@@ -82,7 +83,7 @@ impl ExpressionEvaluator {
     fn resolve_all(&mut self) {
         // Collect expressions to evaluate
         let mut to_evaluate: Vec<(String, Expression)> = Vec::new();
-        
+
         // First, collect all expression macros from the constants map
         for stmt in &self.get_all_statements() {
             if let Statement::MacroDefinition(MacroDefinition::Expression {
@@ -97,18 +98,22 @@ impl ExpressionEvaluator {
                 }
             }
         }
-        
+
         // Keep evaluating until we can't make progress
         let mut made_progress = true;
         let max_iterations = 10; // Prevent infinite loops
         let mut iteration = 0;
-        
+
         while made_progress && iteration < max_iterations {
             made_progress = false;
             iteration += 1;
-            
+
             for (name, expr) in &to_evaluate {
-                if let Value::Unresolved(_) = self.constants.get(name).unwrap_or(&Value::Unresolved(name.clone())) {
+                if let Value::Unresolved(_) = self
+                    .constants
+                    .get(name)
+                    .unwrap_or(&Value::Unresolved(name.clone()))
+                {
                     if let Some(value) = self.evaluate_expression(expr) {
                         self.constants.insert(name.clone(), value);
                         made_progress = true;
@@ -135,18 +140,18 @@ impl ExpressionEvaluator {
                 };
                 Some(Value::Number(value))
             }
-            
+
             Expression::String(s) => Some(Value::String(s.clone())),
-            
+
             Expression::Identifier(name) => {
                 // Look up the constant
                 self.constants.get(name).cloned()
             }
-            
+
             Expression::BinaryOp { left, op, right } => {
                 let left_val = self.evaluate_expression(left)?;
                 let right_val = self.evaluate_expression(right)?;
-                
+
                 match (left_val, right_val) {
                     (Value::Number(l), Value::Number(r)) => {
                         let result = match op {
@@ -186,7 +191,7 @@ impl ExpressionEvaluator {
                     _ => None, // Can't evaluate non-numeric operations yet
                 }
             }
-            
+
             Expression::FunctionCall { name, args: _ } => {
                 // Handle built-in functions
                 match name.as_str() {
@@ -203,7 +208,7 @@ impl ExpressionEvaluator {
                     _ => None,
                 }
             }
-            
+
             _ => None, // Other expression types not supported for constant evaluation
         }
     }
@@ -223,14 +228,11 @@ impl ExpressionEvaluator {
 pub fn evaluate_constants(program: &Program) -> HashMap<String, Value> {
     let mut evaluator = ExpressionEvaluator::new();
     let mut expressions: Vec<(String, Expression)> = Vec::new();
-    
+
     // Collect all expression macros
     for stmt in &program.statements {
         if let Statement::MacroDefinition(MacroDefinition::Expression {
-            name,
-            params,
-            body,
-            ..
+            name, params, body, ..
         }) = stmt
         {
             if params.is_empty() {
@@ -238,18 +240,20 @@ pub fn evaluate_constants(program: &Program) -> HashMap<String, Value> {
             }
         }
     }
-    
+
     // Evaluate in dependency order (multiple passes)
     let mut made_progress = true;
     let max_iterations = 10;
     let mut iteration = 0;
-    
+
     while made_progress && iteration < max_iterations {
         made_progress = false;
         iteration += 1;
-        
+
         for (name, expr) in &expressions {
-            if !evaluator.constants.contains_key(name) || matches!(evaluator.constants.get(name), Some(Value::Unresolved(_))) {
+            if !evaluator.constants.contains_key(name)
+                || matches!(evaluator.constants.get(name), Some(Value::Unresolved(_)))
+            {
                 if let Some(value) = evaluator.evaluate_expression(expr) {
                     evaluator.constants.insert(name.clone(), value);
                     made_progress = true;
@@ -257,7 +261,7 @@ pub fn evaluate_constants(program: &Program) -> HashMap<String, Value> {
             }
         }
     }
-    
+
     evaluator.constants
 }
 
@@ -268,49 +272,64 @@ mod tests {
     #[test]
     fn test_evaluate_number() {
         let evaluator = ExpressionEvaluator::new();
-        
+
         // Decimal
         let expr = Expression::Number("42".to_string());
-        assert_eq!(evaluator.evaluate_expression(&expr), Some(Value::Number(42)));
-        
+        assert_eq!(
+            evaluator.evaluate_expression(&expr),
+            Some(Value::Number(42))
+        );
+
         // Hex
         let expr = Expression::Number("0xFF".to_string());
-        assert_eq!(evaluator.evaluate_expression(&expr), Some(Value::Number(255)));
+        assert_eq!(
+            evaluator.evaluate_expression(&expr),
+            Some(Value::Number(255))
+        );
     }
 
     #[test]
     fn test_evaluate_binary_ops() {
         let evaluator = ExpressionEvaluator::new();
-        
+
         // Addition
         let expr = Expression::BinaryOp {
             left: Box::new(Expression::Number("10".to_string())),
             op: BinaryOperator::Add,
             right: Box::new(Expression::Number("20".to_string())),
         };
-        assert_eq!(evaluator.evaluate_expression(&expr), Some(Value::Number(30)));
-        
+        assert_eq!(
+            evaluator.evaluate_expression(&expr),
+            Some(Value::Number(30))
+        );
+
         // Multiplication
         let expr = Expression::BinaryOp {
             left: Box::new(Expression::Number("5".to_string())),
             op: BinaryOperator::Mul,
             right: Box::new(Expression::Number("6".to_string())),
         };
-        assert_eq!(evaluator.evaluate_expression(&expr), Some(Value::Number(30)));
-        
+        assert_eq!(
+            evaluator.evaluate_expression(&expr),
+            Some(Value::Number(30))
+        );
+
         // Division
         let expr = Expression::BinaryOp {
             left: Box::new(Expression::Number("100".to_string())),
             op: BinaryOperator::Div,
             right: Box::new(Expression::Number("10".to_string())),
         };
-        assert_eq!(evaluator.evaluate_expression(&expr), Some(Value::Number(10)));
+        assert_eq!(
+            evaluator.evaluate_expression(&expr),
+            Some(Value::Number(10))
+        );
     }
 
     #[test]
     fn test_complex_expression() {
         let evaluator = ExpressionEvaluator::new();
-        
+
         // (10 + 20) * 3
         let expr = Expression::BinaryOp {
             left: Box::new(Expression::BinaryOp {
@@ -321,6 +340,9 @@ mod tests {
             op: BinaryOperator::Mul,
             right: Box::new(Expression::Number("3".to_string())),
         };
-        assert_eq!(evaluator.evaluate_expression(&expr), Some(Value::Number(90)));
+        assert_eq!(
+            evaluator.evaluate_expression(&expr),
+            Some(Value::Number(90))
+        );
     }
 }

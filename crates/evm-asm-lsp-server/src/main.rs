@@ -1,5 +1,5 @@
 //! EVM Assembly Language Server
-//! 
+//!
 //! A Language Server Protocol implementation for EVM Assembly (geas syntax).
 
 use evm_asm_lsp::EvmAsmLanguageServer;
@@ -14,8 +14,7 @@ async fn main() {
         .with_writer(std::io::stderr) // Write logs to stderr
         .finish();
 
-    tracing::subscriber::set_global_default(subscriber)
-        .expect("Failed to set default subscriber");
+    tracing::subscriber::set_global_default(subscriber).expect("Failed to set default subscriber");
 
     // Run the language server
     EvmAsmLanguageServer::run().await;

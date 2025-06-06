@@ -1,5 +1,5 @@
 //! Abstract Syntax Tree definitions for EVM Assembly
-//! 
+//!
 //! This module defines the AST nodes that represent the structure of a geas program.
 
 use serde::{Deserialize, Serialize};
@@ -74,10 +74,7 @@ pub enum Expression {
         right: Box<Expression>,
     },
     /// A function call (builtin or macro)
-    FunctionCall {
-        name: String,
-        args: Vec<Expression>,
-    },
+    FunctionCall { name: String, args: Vec<Expression> },
     /// A string literal
     String(String),
 }
@@ -85,16 +82,16 @@ pub enum Expression {
 /// Binary operators supported in expressions
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BinaryOperator {
-    Add,      // +
-    Sub,      // -
-    Mul,      // *
-    Div,      // /
-    Mod,      // %
-    Shl,      // <<
-    Shr,      // >>
-    BitAnd,   // &
-    BitOr,    // |
-    BitXor,   // ^
+    Add,    // +
+    Sub,    // -
+    Mul,    // *
+    Div,    // /
+    Mod,    // %
+    Shl,    // <<
+    Shr,    // >>
+    BitAnd, // &
+    BitOr,  // |
+    BitXor, // ^
 }
 
 /// Macro definition types
@@ -172,7 +169,12 @@ pub struct Span {
 impl Span {
     /// Create a new span
     pub fn new(start: usize, end: usize, line: usize, column: usize) -> Self {
-        Self { start, end, line, column }
+        Self {
+            start,
+            end,
+            line,
+            column,
+        }
     }
 
     /// Create an empty span
