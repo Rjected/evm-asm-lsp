@@ -90,7 +90,7 @@ fn estimate_push_value(expr: &Expression, ctx: &AssemblyContext) -> AssemblerRes
         Expression::LabelRef(_) => {
             // Labels can be at most the size of the bytecode
             // Use a conservative estimate (3 bytes for addresses up to 16MB)
-            Ok(PushValue::Small(0xFFFFFF))
+            Ok(PushValue::from_u64(0xFFFFFF))
         }
         Expression::Identifier(name) => {
             // Try to look up the value
@@ -103,13 +103,13 @@ fn estimate_push_value(expr: &Expression, ctx: &AssemblyContext) -> AssemblerRes
                 }
             }
             // Conservative estimate
-            Ok(PushValue::Small(0xFFFFFFFF))
+            Ok(PushValue::from_u64(0xFFFFFFFF))
         }
         Expression::BinaryOp { .. } => {
             // Conservative estimate for complex expressions
-            Ok(PushValue::Small(0xFFFFFFFF))
+            Ok(PushValue::from_u64(0xFFFFFFFF))
         }
-        _ => Ok(PushValue::Small(0xFFFFFFFF)),
+        _ => Ok(PushValue::from_u64(0xFFFFFFFF)),
     }
 }
 

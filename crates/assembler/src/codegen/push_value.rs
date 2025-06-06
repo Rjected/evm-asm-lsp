@@ -1,90 +1,46 @@
 //! Support for encoding large push values (up to 32 bytes)
 
+use alloy_primitives::U256;
+
 use crate::error::{AssemblerError, AssemblerResult};
 
 /// A value that can be pushed, supporting up to 32 bytes (256 bits)
 #[derive(Debug, Clone, PartialEq)]
-pub enum PushValue {
-    /// Small value that fits in u64 (up to 8 bytes)
-    Small(u64),
-    /// Large value that requires more than 8 bytes
-    Large(Vec<u8>),
-}
+pub struct PushValue(U256);
 
 impl PushValue {
     /// Parse a number string (decimal or hex) into a PushValue
     pub fn from_str(s: &str) -> AssemblerResult<Self> {
-        if s.starts_with("0x") || s.starts_with("0X") {
-            let hex_str = &s[2..];
+        // U256::from_str handles both decimal and hex (with 0x prefix) automatically
+        let value = s
+            .parse::<U256>()
+            .map_err(|_| AssemblerError::ExpressionEvalError(format!("Invalid number: {}", s)))?;
 
-            // Try to parse as u64 first for efficiency
-            if let Ok(val) = u64::from_str_radix(hex_str, 16) {
-                return Ok(PushValue::Small(val));
-            }
+        Ok(PushValue(value))
+    }
 
-            // For larger values, parse as hex bytes
-            let hex_str = if hex_str.len() % 2 == 1 {
-                // Pad with leading zero if odd length
-                format!("0{}", hex_str)
-            } else {
-                hex_str.to_string()
-            };
-
-            let bytes = hex::decode(&hex_str).map_err(|_| {
-                AssemblerError::ExpressionEvalError(format!("Invalid hex number: {}", s))
-            })?;
-
-            if bytes.len() > 32 {
-                return Err(AssemblerError::ExpressionEvalError(format!(
-                    "Value {} is too large (max 32 bytes)",
-                    s
-                )));
-            }
-
-            Ok(PushValue::Large(bytes))
-        } else {
-            // Decimal numbers
-            if let Ok(val) = s.parse::<u64>() {
-                Ok(PushValue::Small(val))
-            } else {
-                // Try parsing as u128 for larger decimal numbers
-                if let Ok(val) = s.parse::<u128>() {
-                    let bytes = val.to_be_bytes().to_vec();
-                    // Remove leading zeros
-                    let start = bytes
-                        .iter()
-                        .position(|&b| b != 0)
-                        .unwrap_or(bytes.len() - 1);
-                    Ok(PushValue::Large(bytes[start..].to_vec()))
-                } else {
-                    Err(AssemblerError::ExpressionEvalError(format!(
-                        "Invalid number: {}",
-                        s
-                    )))
-                }
-            }
-        }
+    /// Create from u64
+    pub fn from_u64(val: u64) -> Self {
+        PushValue(U256::from(val))
     }
 
     /// Convert to big-endian bytes
     pub fn to_bytes(&self) -> Vec<u8> {
-        match self {
-            PushValue::Small(val) => {
-                let bytes = val.to_be_bytes();
-                // Find first non-zero byte
-                let start = bytes.iter().position(|&b| b != 0).unwrap_or(7);
-                bytes[start..].to_vec()
-            }
-            PushValue::Large(bytes) => bytes.clone(),
-        }
+        let bytes = self.0.to_be_bytes::<32>();
+        // Find first non-zero byte
+        let start = bytes.iter().position(|&b| b != 0).unwrap_or(31);
+        bytes[start..].to_vec()
     }
 
     /// Get the minimum number of bytes needed to represent this value
     pub fn byte_size(&self) -> usize {
-        match self {
-            PushValue::Small(0) => 1,
-            PushValue::Small(val) => ((64 - val.leading_zeros()).div_ceil(8)) as usize,
-            PushValue::Large(bytes) => bytes.len(),
+        if self.0.is_zero() {
+            1
+        } else {
+            // Count leading zero bytes and subtract from 32
+            let bytes = self.0.to_be_bytes::<32>();
+            let leading_zeros = bytes.iter().take_while(|&&b| b == 0).count();
+            32 - leading_zeros
         }
     }
 
@@ -113,6 +69,17 @@ impl PushValue {
     }
 }
 
+impl From<Vec<u8>> for PushValue {
+    fn from(bytes: Vec<u8>) -> Self {
+        // Pad to 32 bytes if necessary
+        let mut padded = vec![0u8; 32usize.saturating_sub(bytes.len())];
+        padded.extend_from_slice(&bytes);
+
+        let array: [u8; 32] = padded.try_into().unwrap_or([0u8; 32]);
+        PushValue(U256::from_be_bytes(array))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,14 +87,14 @@ mod tests {
     #[test]
     fn test_small_values() {
         let val = PushValue::from_str("255").unwrap();
-        assert_eq!(val, PushValue::Small(255));
+        assert_eq!(val.0, U256::from(255));
         assert_eq!(val.byte_size(), 1);
 
         let val = PushValue::from_str("0xFF").unwrap();
-        assert_eq!(val, PushValue::Small(255));
+        assert_eq!(val.0, U256::from(255));
 
         let val = PushValue::from_str("0x1234").unwrap();
-        assert_eq!(val, PushValue::Small(0x1234));
+        assert_eq!(val.0, U256::from(0x1234));
         assert_eq!(val.byte_size(), 2);
     }
 
@@ -135,7 +102,6 @@ mod tests {
     fn test_large_hex_values() {
         // 14-byte hex value
         let val = PushValue::from_str("0x4e6f7420617574686f72697a6564").unwrap();
-        assert!(matches!(val, PushValue::Large(_)));
         assert_eq!(val.byte_size(), 14);
 
         // 32-byte max value
@@ -143,7 +109,6 @@ mod tests {
             "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         )
         .unwrap();
-        assert!(matches!(val, PushValue::Large(_)));
         assert_eq!(val.byte_size(), 32);
     }
 

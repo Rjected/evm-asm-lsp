@@ -62,7 +62,7 @@ pub fn encode_instruction(
         if let Some(arg) = &inst.argument {
             // If there's an argument, it should be pushed before the jump
             let value = evaluate_argument(arg, ctx)?;
-            let push_value = PushValue::Small(value);
+            let push_value = PushValue::from_u64(value);
             let push_opcode = push_value.optimal_push_opcode();
             let push_info = get_opcode_info(&push_opcode)
                 .ok_or_else(|| AssemblerError::InvalidOpcode(push_opcode.clone()))?;
@@ -96,7 +96,7 @@ fn evaluate_push_argument(expr: &Expression, ctx: &AssemblyContext) -> Assembler
                 ctx.get_label_address(label)
                     .ok_or_else(|| AssemblerError::LabelNotFound(label.clone()))?
             };
-            Ok(PushValue::Small(address as u64))
+            Ok(PushValue::from_u64(address as u64))
         }
         Expression::Identifier(name) => {
             // Look up constant value from symbols
@@ -150,12 +150,12 @@ fn evaluate_push_argument(expr: &Expression, ctx: &AssemblyContext) -> Assembler
                 BinaryOperator::BitOr => left_val | right_val,
                 BinaryOperator::BitXor => left_val ^ right_val,
             };
-            Ok(PushValue::Small(result))
+            Ok(PushValue::from_u64(result))
         }
         Expression::FunctionCall { name, args } => {
             // Evaluate builtin function
             let result = evaluate_builtin(name, args)?;
-            Ok(PushValue::Large(result))
+            Ok(PushValue::from(result))
         }
         _ => Err(AssemblerError::ExpressionEvalError(format!(
             "Cannot evaluate expression: {:?}",

@@ -1,6 +1,6 @@
 //! Builtin function evaluation
 
-use sha3::{Digest, Keccak256};
+use alloy_primitives::keccak256;
 
 use crate::error::{AssemblerError, AssemblerResult};
 
@@ -27,9 +27,7 @@ pub fn evaluate_builtin(name: &str, args: &[ast::Expression]) -> AssemblerResult
             };
 
             // Compute keccak256 and take first 4 bytes
-            let mut hasher = Keccak256::new();
-            hasher.update(sig.as_bytes());
-            let hash = hasher.finalize();
+            let hash = keccak256(sig.as_bytes());
             Ok(hash[..4].to_vec())
         }
 
@@ -53,9 +51,7 @@ pub fn evaluate_builtin(name: &str, args: &[ast::Expression]) -> AssemblerResult
             };
 
             // Compute keccak256
-            let mut hasher = Keccak256::new();
-            hasher.update(data);
-            let hash = hasher.finalize();
+            let hash = keccak256(data);
             Ok(hash.to_vec())
         }
 
@@ -79,9 +75,7 @@ pub fn evaluate_builtin(name: &str, args: &[ast::Expression]) -> AssemblerResult
             };
 
             // Compute keccak256 for event topic
-            let mut hasher = Keccak256::new();
-            hasher.update(sig.as_bytes());
-            let hash = hasher.finalize();
+            let hash = keccak256(sig.as_bytes());
             Ok(hash.to_vec())
         }
 
