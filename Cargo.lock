@@ -1243,11 +1243,13 @@ dependencies = [
 name = "lsp"
 version = "0.1.0"
 dependencies = [
+ "alloy-primitives",
  "analysis",
  "anyhow",
  "ast",
  "dashmap",
  "evm",
+ "hex",
  "lexer",
  "parser",
  "ropey",

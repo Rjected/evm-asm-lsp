@@ -1,0 +1,59 @@
+// Test file for checking opcode hovers inside macros
+
+// Define a simple macro with various opcodes
+#define macro SIMPLE_MACRO = takes(0) returns(0) {
+    // Push operations
+    push1 0x01
+    push2 0x1234
+    
+    // Arithmetic operations
+    add
+    mul
+    sub
+    div
+    
+    // Stack operations
+    dup1
+    dup2
+    swap1
+    pop
+    
+    // Memory operations
+    mload
+    mstore
+    
+    // Storage operations
+    sload
+    sstore
+}
+
+// Define a more complex macro
+#define macro COMPLEX_MACRO = takes(2) returns(1) {
+    // Get two values from stack
+    swap1
+    dup2
+    
+    // Do some arithmetic
+    add
+    push1 0x02
+    mul
+    
+    // Store result
+    push1 0x00
+    mstore
+    
+    // Load and return
+    push1 0x00
+    mload
+}
+
+// Main macro using other macros
+#define macro MAIN = takes(0) returns(0) {
+    // Call other macros
+    SIMPLE_MACRO()
+    
+    // Direct opcodes
+    push1 0x42
+    push1 0x00
+    sstore
+}

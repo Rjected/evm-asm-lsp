@@ -10,7 +10,9 @@
 ;;; Constants - try go-to-definition on any usage below
 #define OWNER_SLOT = 0
 #define BALANCE_SLOT = 1
+#define HALF_FEE_RATE = FEE_RATE / 2  ; 1.5% = 150 basis points
 #define FEE_RATE = 300  ; 3% = 300 basis points
+#define FEE_RATE_PLUS_ONE = FEE_RATE + 1  ; 3% + 1 basis point
 #define MAX_UINT256 = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 
 ;;; Helper macro for safe math

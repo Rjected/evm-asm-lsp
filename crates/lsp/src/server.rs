@@ -7,7 +7,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use analysis;
-use ast::{Program, Span, Statement};
+use ast::{Expression, Instruction, MacroDefinition, Program, Span, Statement};
 use dashmap::DashMap;
 use evm::{get_opcode_info, OPCODES};
 use tower_lsp::{jsonrpc::Result, lsp_types::*, Client, LanguageServer, LspService, Server};
@@ -117,7 +117,6 @@ impl LanguageServer for EvmAsmLanguageServer {
     async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {
         let uri = params.text_document_position_params.text_document.uri;
         let position = params.text_document_position_params.position;
-
         if let Some(doc) = self.documents.get(&uri) {
             if let Some(ast) = &doc.ast {
                 // Build symbol table for hover information
@@ -157,58 +156,61 @@ impl LanguageServer for EvmAsmLanguageServer {
                     }
                 }
 
-                // Look for instructions at this position
-                for stmt in &ast.statements {
-                    if let Statement::Instruction(inst) = stmt {
-                        let span = inst.span;
-                        if offset >= span.start && offset <= span.end {
-                            // Found an instruction, provide hover info
-                            if let Some(info) = get_opcode_info(&inst.opcode) {
-                                let mut content = format!(
-                                    "**{}** (0x{:02x})\n\n{}\n\n",
-                                    info.name, info.opcode, info.description,
-                                );
+                // Look for instructions at this position (recursively, including inside macros)
+                if let Some(inst) = find_instruction_at_position(&ast.statements, offset) {
+                    if let Some(info) = get_opcode_info(&inst.opcode) {
+                        let mut content = format!(
+                            "**{}** (0x{:02x})\n\n{}\n\n",
+                            info.name, info.opcode, info.description,
+                        );
 
-                                // Add argument information
-                                if let Some(args_desc) = info.args_description {
-                                    content.push_str(&format!("**Arguments:** {}\n\n", args_desc));
-                                }
-
-                                // Add stack effect
-                                content.push_str(&format!(
-                                    "**Stack:** {} → {}\n",
-                                    info.inputs, info.outputs
-                                ));
-
-                                // Add gas information
-                                if let Some(gas_calc) = info.gas_calculation {
-                                    content.push_str(&format!("**Gas:** {}\n", gas_calc));
-                                } else {
-                                    content
-                                        .push_str(&format!("**Gas:** {} (base cost)\n", info.gas));
-                                }
-
-                                // Add fork information
-                                content
-                                    .push_str(&format!("\n**Available since:** {:?}", info.since));
-                                if let Some(until) = info.until {
-                                    content.push_str(&format!(" (removed in {:?})", until));
-                                }
-
-                                // Add notes if any
-                                if let Some(notes) = info.notes {
-                                    content.push_str(&format!("\n\n**Note:** {}", notes));
-                                }
-
-                                return Ok(Some(Hover {
-                                    contents: HoverContents::Markup(MarkupContent {
-                                        kind: MarkupKind::Markdown,
-                                        value: content,
-                                    }),
-                                    range: None,
-                                }));
-                            }
+                        // Add argument information
+                        if let Some(args_desc) = info.args_description {
+                            content.push_str(&format!("**Arguments:** {}\n\n", args_desc));
                         }
+
+                        // Add stack effect
+                        content
+                            .push_str(&format!("**Stack:** {} → {}\n", info.inputs, info.outputs));
+
+                        // Add gas information
+                        if let Some(gas_calc) = info.gas_calculation {
+                            content.push_str(&format!("**Gas:** {}\n", gas_calc));
+                        } else {
+                            content.push_str(&format!("**Gas:** {} (base cost)\n", info.gas));
+                        }
+
+                        // Add fork information
+                        content.push_str(&format!("\n**Available since:** {:?}", info.since));
+                        if let Some(until) = info.until {
+                            content.push_str(&format!(" (removed in {:?})", until));
+                        }
+
+                        // Add notes if any
+                        if let Some(notes) = info.notes {
+                            content.push_str(&format!("\n\n**Note:** {}", notes));
+                        }
+
+                        return Ok(Some(Hover {
+                            contents: HoverContents::Markup(MarkupContent {
+                                kind: MarkupKind::Markdown,
+                                value: content,
+                            }),
+                            range: None,
+                        }));
+                    }
+                }
+
+                // Look for expressions at this position (for builtin functions)
+                if let Some(expr) = find_expression_at_position(&ast.statements, offset) {
+                    if let Some(hover_content) = evaluate_expression_hover(expr) {
+                        return Ok(Some(Hover {
+                            contents: HoverContents::Markup(MarkupContent {
+                                kind: MarkupKind::Markdown,
+                                value: hover_content,
+                            }),
+                            range: None,
+                        }));
                     }
                 }
             }
@@ -556,6 +558,176 @@ fn find_containing_macro(ast: &Program, offset: usize) -> Option<String> {
         }
     }
     None
+}
+
+/// Find an instruction at the given position (recursively searches inside macros)
+fn find_instruction_at_position(statements: &[Statement], offset: usize) -> Option<&Instruction> {
+    for stmt in statements {
+        match stmt {
+            Statement::Instruction(inst) => {
+                let span = inst.span;
+                if offset >= span.start && offset <= span.end {
+                    return Some(inst);
+                }
+            }
+            Statement::MacroDefinition(MacroDefinition::Instruction { body, span, .. }) => {
+                // Recursively search inside macro bodies
+                if offset >= span.start && offset <= span.end {
+                    if let Some(inst) = find_instruction_at_position(body, offset) {
+                        return Some(inst);
+                    }
+                }
+            }
+            Statement::MacroDefinition(_) => {}
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Find an expression at the given position
+fn find_expression_at_position(statements: &[Statement], offset: usize) -> Option<&Expression> {
+    for stmt in statements {
+        match stmt {
+            Statement::Instruction(inst) => {
+                // Check if the instruction has an argument expression
+                if let Some(expr) = &inst.argument {
+                    if let Some(found) = find_expression_in_expr(expr, offset) {
+                        return Some(found);
+                    }
+                }
+            }
+            Statement::MacroDefinition(macro_def) => {
+                match macro_def {
+                    MacroDefinition::Expression { body, span, .. } => {
+                        // Check the expression value in expression macros
+                        if offset >= span.start && offset <= span.end {
+                            if let Some(found) = find_expression_in_expr(body, offset) {
+                                return Some(found);
+                            }
+                        }
+                    }
+                    MacroDefinition::Instruction { body, span, .. } => {
+                        // Recursively search inside macro bodies
+                        if offset >= span.start && offset <= span.end {
+                            if let Some(found) = find_expression_at_position(body, offset) {
+                                return Some(found);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Find an expression within an expression tree
+fn find_expression_in_expr(expr: &Expression, _offset: usize) -> Option<&Expression> {
+    match expr {
+        Expression::FunctionCall { name, args } => {
+            // Check if we're hovering over a builtin function
+            if name.starts_with('.') {
+                // For now, assume the entire function call is the hover target
+                // In a more sophisticated implementation, we'd track spans for each expression
+                return Some(expr);
+            }
+            // Check arguments
+            for arg in args {
+                if let Some(found) = find_expression_in_expr(arg, _offset) {
+                    return Some(found);
+                }
+            }
+        }
+        Expression::BinaryOp { left, right, .. } => {
+            if let Some(found) = find_expression_in_expr(left, _offset) {
+                return Some(found);
+            }
+            if let Some(found) = find_expression_in_expr(right, _offset) {
+                return Some(found);
+            }
+        }
+        _ => {}
+    }
+    None
+}
+
+/// Evaluate an expression for hover information
+fn evaluate_expression_hover(expr: &Expression) -> Option<String> {
+    match expr {
+        Expression::FunctionCall { name, args } => {
+            if name.starts_with('.') {
+                // Try to evaluate the builtin function
+                match evaluate_builtin_for_hover(name, args) {
+                    Ok(hover_content) => Some(hover_content),
+                    Err(_) => {
+                        // If evaluation fails, just show the function signature
+                        Some(format!("**Builtin function**: `{}`", name))
+                    }
+                }
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Evaluate a builtin function and format the result for hover
+fn evaluate_builtin_for_hover(
+    name: &str,
+    args: &[Expression],
+) -> std::result::Result<String, String> {
+    use alloy_primitives::keccak256;
+
+    let mut content = format!("**Builtin function**: `{}`\n\n", name);
+
+    match name {
+        ".selector" => {
+            content.push_str("Computes the 4-byte function selector\n\n");
+
+            if args.len() == 1 {
+                if let Expression::String(sig) = &args[0] {
+                    let hash = keccak256(sig.as_bytes());
+                    let selector = &hash[..4];
+
+                    content.push_str(&format!("**Input**: `\"{}\"`\n", sig));
+                    content.push_str(&format!("**Result**: `0x{}`\n", hex::encode(selector)));
+                    content.push_str(&format!("**Full hash**: `0x{}`", hex::encode(hash)));
+                }
+            }
+        }
+        ".keccak256" => {
+            content.push_str("Computes the Keccak-256 hash\n\n");
+
+            if args.len() == 1 {
+                if let Expression::String(data) = &args[0] {
+                    let hash = keccak256(data.as_bytes());
+
+                    content.push_str(&format!("**Input**: `\"{}\"`\n", data));
+                    content.push_str(&format!("**Result**: `0x{}`", hex::encode(hash)));
+                }
+            }
+        }
+        ".topic" => {
+            content.push_str("Computes the event topic (Keccak-256 hash)\n\n");
+
+            if args.len() == 1 {
+                if let Expression::String(sig) = &args[0] {
+                    let hash = keccak256(sig.as_bytes());
+
+                    content.push_str(&format!("**Event signature**: `\"{}\"`\n", sig));
+                    content.push_str(&format!("**Topic**: `0x{}`", hex::encode(hash)));
+                }
+            }
+        }
+        _ => {
+            return Err(format!("Unknown builtin function: {}", name));
+        }
+    }
+
+    Ok(content)
 }
 
 /// Get hover content for a symbol

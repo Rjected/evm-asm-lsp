@@ -7,6 +7,8 @@
 #define BALANCE_SLOT = 1
 
 ;;; Check if caller is owner
+;;; Have some other docs
+;;; Even more docs!!!
 #define %require_owner {
     caller           ; [caller]
     push OWNER_SLOT  ; [slot, caller]
