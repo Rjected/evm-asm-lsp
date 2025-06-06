@@ -176,14 +176,15 @@ evmasm disassemble bytecode.bin \
 ## 📖 Supported Syntax
 
 ### Instructions
-All EVM opcodes from Frontier to Cancun, including:
+All EVM opcodes from Frontier through Prague, including:
 - Stack operations: `PUSH`, `POP`, `DUP`, `SWAP`
 - Arithmetic: `ADD`, `MUL`, `DIV`, `MOD`, `EXP`
 - Comparison: `LT`, `GT`, `EQ`, `ISZERO`
 - Bitwise: `AND`, `OR`, `XOR`, `NOT`, `SHL`, `SHR`
-- Memory/Storage: `MLOAD`, `MSTORE`, `SLOAD`, `SSTORE`
+- Memory/Storage: `MLOAD`, `MSTORE`, `SLOAD`, `SSTORE`, `TLOAD`, `TSTORE`, `MCOPY`
 - Control flow: `JUMP`, `JUMPI`, `JUMPDEST`
-- Environmental: `CALLER`, `CALLVALUE`, `CALLDATALOAD`
+- Environmental: `CALLER`, `CALLVALUE`, `CALLDATALOAD`, `BASEFEE`, `BLOBHASH`, `BLOBBASEFEE`
+- Contract interaction: `CREATE`, `CREATE2`, `CALL`, `DELEGATECALL`, `STATICCALL`
 
 ### Directives
 ```asm

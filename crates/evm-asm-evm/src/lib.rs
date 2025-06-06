@@ -1072,6 +1072,574 @@ pub static OPCODES: Lazy<HashMap<String, OpcodeInfo>> = Lazy::new(|| {
         ),
     );
 
+    // Additional missing opcodes
+
+    // Block information
+    opcodes.insert(
+        "BLOCKHASH".to_string(),
+        opcode!(
+            0x40,
+            "BLOCKHASH",
+            1,
+            1,
+            20,
+            Fork::Frontier,
+            None,
+            "Get hash of specific block",
+            Some("Input: block number | Output: hash of the given block"),
+            None,
+            Some("Only works for 256 most recent blocks")
+        ),
+    );
+
+    opcodes.insert(
+        "COINBASE".to_string(),
+        opcode!(
+            0x41,
+            "COINBASE",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get current block's beneficiary address",
+            Some("Output: miner/validator address"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "NUMBER".to_string(),
+        opcode!(
+            0x43,
+            "NUMBER",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get current block number",
+            Some("Output: current block number"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "DIFFICULTY".to_string(),
+        opcode!(
+            0x44,
+            "DIFFICULTY",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            Some(Fork::Paris),
+            "Get current block difficulty",
+            Some("Output: current block difficulty"),
+            None,
+            Some("Replaced by PREVRANDAO in Paris")
+        ),
+    );
+
+    opcodes.insert(
+        "PREVRANDAO".to_string(),
+        opcode!(
+            0x44,
+            "PREVRANDAO",
+            0,
+            1,
+            2,
+            Fork::Paris,
+            None,
+            "Get previous block's randomness",
+            Some("Output: previous block's RANDAO mix"),
+            None,
+            Some("Replacement for DIFFICULTY post-Merge")
+        ),
+    );
+
+    opcodes.insert(
+        "GASLIMIT".to_string(),
+        opcode!(
+            0x45,
+            "GASLIMIT",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get current block's gas limit",
+            Some("Output: block gas limit"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "BASEFEE".to_string(),
+        opcode!(
+            0x48,
+            "BASEFEE",
+            0,
+            1,
+            2,
+            Fork::London,
+            None,
+            "Get current block's base fee",
+            Some("Output: base fee per gas in wei"),
+            None,
+            Some("EIP-3198")
+        ),
+    );
+
+    // Cancun opcodes
+    opcodes.insert(
+        "BLOBHASH".to_string(),
+        opcode!(
+            0x49,
+            "BLOBHASH",
+            1,
+            1,
+            3,
+            Fork::Cancun,
+            None,
+            "Get versioned hash of a blob",
+            Some("Input: blob index | Output: versioned hash"),
+            None,
+            Some("EIP-4844: Returns zero if index >= blob count")
+        ),
+    );
+
+    opcodes.insert(
+        "BLOBBASEFEE".to_string(),
+        opcode!(
+            0x4a,
+            "BLOBBASEFEE",
+            0,
+            1,
+            2,
+            Fork::Cancun,
+            None,
+            "Get current block's blob base fee",
+            Some("Output: blob base fee per gas in wei"),
+            None,
+            Some("EIP-7516")
+        ),
+    );
+
+    // Environmental information continued
+    opcodes.insert(
+        "GASPRICE".to_string(),
+        opcode!(
+            0x3a,
+            "GASPRICE",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get gas price of current transaction",
+            Some("Output: gas price in wei"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "EXTCODESIZE".to_string(),
+        opcode!(
+            0x3b,
+            "EXTCODESIZE",
+            1,
+            1,
+            700,
+            Fork::Frontier,
+            None,
+            "Get size of an account's code",
+            Some("Input: address | Output: code size in bytes"),
+            Some("2600 (cold) or 100 (warm) since Berlin"),
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "EXTCODECOPY".to_string(),
+        opcode!(
+            0x3c,
+            "EXTCODECOPY",
+            4,
+            0,
+            700,
+            Fork::Frontier,
+            None,
+            "Copy an account's code to memory",
+            Some("Inputs: address, destOffset, offset, size"),
+            Some("2600 (cold) or 100 (warm) + 3 * (size + 31) / 32 + memory_expansion_cost"),
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "RETURNDATASIZE".to_string(),
+        opcode!(
+            0x3d,
+            "RETURNDATASIZE",
+            0,
+            1,
+            2,
+            Fork::Byzantium,
+            None,
+            "Get size of output data from previous call",
+            Some("Output: size of return data buffer"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "RETURNDATACOPY".to_string(),
+        opcode!(
+            0x3e,
+            "RETURNDATACOPY",
+            3,
+            0,
+            3,
+            Fork::Byzantium,
+            None,
+            "Copy output data from previous call to memory",
+            Some("Inputs: destOffset, offset, size"),
+            Some("3 + 3 * (size + 31) / 32 + memory_expansion_cost"),
+            Some("Reverts if offset + size > RETURNDATASIZE")
+        ),
+    );
+
+    opcodes.insert(
+        "EXTCODEHASH".to_string(),
+        opcode!(
+            0x3f,
+            "EXTCODEHASH",
+            1,
+            1,
+            700,
+            Fork::Constantinople,
+            None,
+            "Get hash of an account's code",
+            Some("Input: address | Output: keccak256 of account code"),
+            Some("2600 (cold) or 100 (warm) since Berlin"),
+            Some("Returns 0 for non-existent accounts, 0xc5d2...c35b for empty accounts")
+        ),
+    );
+
+    opcodes.insert(
+        "SELFBALANCE".to_string(),
+        opcode!(
+            0x47,
+            "SELFBALANCE",
+            0,
+            1,
+            5,
+            Fork::Istanbul,
+            None,
+            "Get balance of currently executing account",
+            Some("Output: current contract's balance in wei"),
+            None,
+            Some("Cheaper than BALANCE with ADDRESS")
+        ),
+    );
+
+    // Memory operations continued
+    opcodes.insert(
+        "MSTORE8".to_string(),
+        opcode!(
+            0x53,
+            "MSTORE8",
+            2,
+            0,
+            3,
+            Fork::Frontier,
+            None,
+            "Save byte to memory",
+            Some("Inputs: offset, value | Stores least significant byte of value"),
+            Some("3 + memory_expansion_cost"),
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "MSIZE".to_string(),
+        opcode!(
+            0x59,
+            "MSIZE",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get size of active memory in bytes",
+            Some("Output: highest accessed memory address + 1"),
+            None,
+            None
+        ),
+    );
+
+    opcodes.insert(
+        "GAS".to_string(),
+        opcode!(
+            0x5a,
+            "GAS",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get amount of available gas",
+            Some("Output: remaining gas"),
+            None,
+            Some("Returns gas remaining after this instruction")
+        ),
+    );
+
+    opcodes.insert(
+        "PC".to_string(),
+        opcode!(
+            0x58,
+            "PC",
+            0,
+            1,
+            2,
+            Fork::Frontier,
+            None,
+            "Get current position in code",
+            Some("Output: program counter before this instruction"),
+            None,
+            Some("Removed in recent proposals due to JUMPDEST analysis issues")
+        ),
+    );
+
+    // Cancun memory operations
+    opcodes.insert(
+        "MCOPY".to_string(),
+        opcode!(
+            0x5e,
+            "MCOPY",
+            3,
+            0,
+            3,
+            Fork::Cancun,
+            None,
+            "Copy memory areas",
+            Some("Inputs: destOffset, offset, size | Copies memory[offset:offset+size] to memory[destOffset:]"),
+            Some("3 + 3 * (size + 31) / 32 + memory_expansion_cost"),
+            Some("EIP-5656: Handles overlapping regions correctly")
+        ),
+    );
+
+    // Transient storage (Cancun)
+    opcodes.insert(
+        "TLOAD".to_string(),
+        opcode!(
+            0x5c,
+            "TLOAD",
+            1,
+            1,
+            100,
+            Fork::Cancun,
+            None,
+            "Load word from transient storage",
+            Some("Input: key | Output: value"),
+            None,
+            Some("EIP-1153: Transient storage is cleared after transaction")
+        ),
+    );
+
+    opcodes.insert(
+        "TSTORE".to_string(),
+        opcode!(
+            0x5d,
+            "TSTORE",
+            2,
+            0,
+            100,
+            Fork::Cancun,
+            None,
+            "Save word to transient storage",
+            Some("Inputs: key, value"),
+            None,
+            Some("EIP-1153: Transient storage is cleared after transaction")
+        ),
+    );
+
+    // Logging
+    for i in 0..=4 {
+        opcodes.insert(
+            format!("LOG{}", i),
+            OpcodeInfo {
+                opcode: 0xa0 + i,
+                name: Box::leak(format!("LOG{}", i).into_boxed_str()),
+                inputs: 2 + i,
+                outputs: 0,
+                gas: 375,
+                since: Fork::Frontier,
+                until: None,
+                description: Box::leak(
+                    format!(
+                        "Append log record with {} topic{}",
+                        i,
+                        if i != 1 { "s" } else { "" }
+                    )
+                    .into_boxed_str(),
+                ),
+                args_description: Some(Box::leak(
+                    format!(
+                        "Inputs: offset, size{} | Logs memory[offset:offset+size]",
+                        if i > 0 {
+                            format!(
+                                ", {} topic{}",
+                                (0..i).map(|_| "topic").collect::<Vec<_>>().join(", "),
+                                if i > 1 { "s" } else { "" }
+                            )
+                        } else {
+                            String::new()
+                        }
+                    )
+                    .into_boxed_str(),
+                )),
+                gas_calculation: Some(Box::leak(
+                    format!("375 + {} * 375 + 8 * size + memory_expansion_cost", i)
+                        .into_boxed_str(),
+                )),
+                notes: None,
+            },
+        );
+    }
+
+    // Contract creation and calls
+    opcodes.insert(
+        "CREATE".to_string(),
+        opcode!(
+            0xf0,
+            "CREATE",
+            3,
+            1,
+            32000,
+            Fork::Frontier,
+            None,
+            "Create new contract",
+            Some("Inputs: value, offset, size | Output: address of created contract"),
+            Some("32000 + memory_expansion_cost + deployment_cost"),
+            Some("Returns 0 on failure")
+        ),
+    );
+
+    opcodes.insert(
+        "CALL".to_string(),
+        opcode!(
+            0xf1,
+            "CALL",
+            7,
+            1,
+            700,
+            Fork::Frontier,
+            None,
+            "Message-call into an account",
+            Some("Inputs: gas, address, value, argsOffset, argsSize, retOffset, retSize | Output: success"),
+            Some("Complex: see EIP-2929 for cold/warm costs"),
+            Some("Returns 1 on success, 0 on failure")
+        ),
+    );
+
+    opcodes.insert(
+        "CALLCODE".to_string(),
+        opcode!(
+            0xf2,
+            "CALLCODE",
+            7,
+            1,
+            700,
+            Fork::Frontier,
+            None,
+            "Message-call into this account with another account's code",
+            Some("Inputs: gas, address, value, argsOffset, argsSize, retOffset, retSize | Output: success"),
+            Some("Complex: see EIP-2929 for cold/warm costs"),
+            Some("Deprecated in favor of DELEGATECALL")
+        ),
+    );
+
+    opcodes.insert(
+        "DELEGATECALL".to_string(),
+        opcode!(
+            0xf4,
+            "DELEGATECALL",
+            6,
+            1,
+            700,
+            Fork::Homestead,
+            None,
+            "Message-call into this account with another account's code",
+            Some(
+                "Inputs: gas, address, argsOffset, argsSize, retOffset, retSize | Output: success"
+            ),
+            Some("Complex: see EIP-2929 for cold/warm costs"),
+            Some("Preserves caller and callvalue unlike CALLCODE")
+        ),
+    );
+
+    opcodes.insert(
+        "CREATE2".to_string(),
+        opcode!(
+            0xf5,
+            "CREATE2",
+            4,
+            1,
+            32000,
+            Fork::Constantinople,
+            None,
+            "Create new contract with deterministic address",
+            Some("Inputs: value, offset, size, salt | Output: address of created contract"),
+            Some("32000 + 6 * (size + 31) / 32 + memory_expansion_cost + deployment_cost"),
+            Some("Address = keccak256(0xff ++ sender ++ salt ++ keccak256(init_code))[12:]")
+        ),
+    );
+
+    opcodes.insert(
+        "STATICCALL".to_string(),
+        opcode!(
+            0xfa,
+            "STATICCALL",
+            6,
+            1,
+            700,
+            Fork::Byzantium,
+            None,
+            "Static message-call into an account",
+            Some(
+                "Inputs: gas, address, argsOffset, argsSize, retOffset, retSize | Output: success"
+            ),
+            Some("Complex: see EIP-2929 for cold/warm costs"),
+            Some("Reverts on state modifications")
+        ),
+    );
+
+    // Invalid opcode
+    opcodes.insert(
+        "INVALID".to_string(),
+        opcode!(
+            0xfe,
+            "INVALID",
+            0,
+            0,
+            0,
+            Fork::Frontier,
+            None,
+            "Designated invalid instruction",
+            Some("Throws unconditional exception"),
+            Some("Consumes all gas"),
+            Some("Used to mark invalid code paths")
+        ),
+    );
+
     // Keccak
     opcodes.insert(
         "SHA3".to_string(),
