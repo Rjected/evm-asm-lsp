@@ -1,0 +1,11 @@
+[package]
+name = "lexer"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+logos = { workspace = true }
+serde = { workspace = true }
+ast = { path = "../ast" }

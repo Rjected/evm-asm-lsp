@@ -18,6 +18,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "512761e0bb2578dd7380c6baaa0f4ce03e84f95e960231d1dec8bf4d7d6e2627"
 
 [[package]]
+name = "analysis"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ast",
+ "evm",
+ "lexer",
+ "parser",
+]
+
+[[package]]
 name = "anstream"
 version = "0.6.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -72,6 +83,27 @@ name = "anyhow"
 version = "1.0.98"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e16d2d3311acee920a9eb8d33b8cbc1787ce4a264e85f964c2404b969bdcd487"
+
+[[package]]
+name = "assembler"
+version = "0.1.0"
+dependencies = [
+ "analysis",
+ "anyhow",
+ "ast",
+ "evm",
+ "hex",
+ "parser",
+ "pretty_assertions",
+ "thiserror",
+]
+
+[[package]]
+name = "ast"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "async-trait"
@@ -187,6 +219,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f46ad14479a25103f283c0f10005961cf086d8dc42205bb44c46ac563475dca6"
 
 [[package]]
+name = "cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "assembler",
+ "clap",
+ "disassembler",
+ "evm",
+ "hex",
+]
+
+[[package]]
 name = "colorchoice"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -212,6 +256,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "56254986775e3233ffa9c4d7d3faaf6d36a2c09d30b20687e9f88bc8bafc16c8"
 
 [[package]]
+name = "disassembler"
+version = "0.1.0"
+dependencies = [
+ "evm",
+ "hex",
+ "thiserror",
+]
+
+[[package]]
 name = "displaydoc"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -223,113 +276,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "evm-asm-analysis"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "evm-asm-ast",
- "evm-asm-evm",
- "evm-asm-lexer",
- "evm-asm-parser",
-]
-
-[[package]]
-name = "evm-asm-assembler"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "evm-asm-analysis",
- "evm-asm-ast",
- "evm-asm-evm",
- "evm-asm-parser",
- "hex",
- "pretty_assertions",
- "thiserror",
-]
-
-[[package]]
-name = "evm-asm-ast"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "evm-asm-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "evm-asm-assembler",
- "evm-asm-disassembler",
- "evm-asm-evm",
- "hex",
-]
-
-[[package]]
-name = "evm-asm-disassembler"
-version = "0.1.0"
-dependencies = [
- "evm-asm-evm",
- "hex",
- "thiserror",
-]
-
-[[package]]
-name = "evm-asm-evm"
+name = "evm"
 version = "0.1.0"
 dependencies = [
  "once_cell",
  "serde",
-]
-
-[[package]]
-name = "evm-asm-lexer"
-version = "0.1.0"
-dependencies = [
- "evm-asm-ast",
- "logos",
- "serde",
-]
-
-[[package]]
-name = "evm-asm-lsp"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "dashmap",
- "evm-asm-analysis",
- "evm-asm-ast",
- "evm-asm-evm",
- "evm-asm-lexer",
- "evm-asm-parser",
- "ropey",
- "serde",
- "serde_json",
- "tokio",
- "tower-lsp",
- "tracing",
-]
-
-[[package]]
-name = "evm-asm-lsp-server"
-version = "0.1.0"
-dependencies = [
- "evm-asm-lsp",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "evm-asm-parser"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "evm-asm-ast",
- "evm-asm-evm",
- "evm-asm-lexer",
 ]
 
 [[package]]
@@ -580,6 +531,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
+name = "lexer"
+version = "0.1.0"
+dependencies = [
+ "ast",
+ "logos",
+ "serde",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.172"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -638,6 +598,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "24fb722b06a9dc12adb0963ed585f19fc61dc5413e6a9be9422ef92c091e731d"
 dependencies = [
  "logos-codegen",
+]
+
+[[package]]
+name = "lsp"
+version = "0.1.0"
+dependencies = [
+ "analysis",
+ "anyhow",
+ "ast",
+ "dashmap",
+ "evm",
+ "lexer",
+ "parser",
+ "ropey",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower-lsp",
+ "tracing",
+]
+
+[[package]]
+name = "lsp-server"
+version = "0.1.0"
+dependencies = [
+ "lsp",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -737,6 +727,16 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-targets",
+]
+
+[[package]]
+name = "parser"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ast",
+ "evm",
+ "lexer",
 ]
 
 [[package]]

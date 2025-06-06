@@ -12,8 +12,8 @@ A comprehensive Language Server Protocol (LSP) implementation and toolchain for 
 
 ```bash
 # Install the LSP server and CLI tools
-cargo install --path crates/evm-asm-lsp-server
-cargo install --path crates/evm-asm-cli
+cargo install --path crates/lsp-server
+cargo install --path crates/cli
 
 # For Neovim users (with Tree-sitter support)
 ./scripts/setup-nvim-treesitter.sh
@@ -51,16 +51,16 @@ evmasm disassemble 0x600160020100 --pc
 ```
 evm-asm-lsp/
 ├── crates/                    # Rust workspace
-│   ├── evm-asm-ast/          # AST definitions
-│   ├── evm-asm-lexer/        # Tokenization (logos)
-│   ├── evm-asm-parser/       # Recursive descent parser
-│   ├── evm-asm-evm/          # EVM opcode definitions
-│   ├── evm-asm-analysis/     # Semantic analysis & evaluation
-│   ├── evm-asm-assembler/    # Assembler implementation
-│   ├── evm-asm-disassembler/ # Disassembler implementation
-│   ├── evm-asm-cli/          # CLI tools (evmasm)
-│   ├── evm-asm-lsp/          # LSP implementation
-│   ├── evm-asm-lsp-server/   # LSP binary
+│   ├── ast/                  # AST definitions
+│   ├── lexer/                # Tokenization (logos)
+│   ├── parser/               # Recursive descent parser
+│   ├── evm/                  # EVM opcode definitions
+│   ├── analysis/             # Semantic analysis & evaluation
+│   ├── assembler/            # Assembler implementation
+│   ├── disassembler/         # Disassembler implementation
+│   ├── cli/                  # CLI tools (evmasm)
+│   ├── lsp/                  # LSP implementation
+│   ├── lsp-server/           # LSP binary
 │   └── tree-sitter-evm-asm/  # Tree-sitter grammar
 ├── config/                    # Editor configurations
 ├── examples/                  # Example files
@@ -77,8 +77,8 @@ git clone https://github.com/rjected/evm-asm-lsp
 cd evm-asm-lsp
 
 # Install all tools
-cargo install --path crates/evm-asm-lsp-server  # LSP server
-cargo install --path crates/evm-asm-cli         # CLI assembler/disassembler
+cargo install --path crates/lsp-server  # LSP server
+cargo install --path crates/cli         # CLI assembler/disassembler
 ```
 
 ### System Requirements
@@ -297,7 +297,7 @@ cargo build --release
 cargo test --workspace
 
 # Run specific test
-cargo test -p evm-asm-parser test_parse_labels
+cargo test -p parser test_parse_labels
 ```
 
 ### Architecture

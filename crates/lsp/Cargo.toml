@@ -1,0 +1,22 @@
+[package]
+name = "lsp"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+tower-lsp = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+ropey = { workspace = true }
+dashmap = { workspace = true }
+
+ast = { path = "../ast" }
+lexer = { path = "../lexer" }
+parser = { path = "../parser" }
+evm = { path = "../evm" }
+analysis = { path = "../analysis" }

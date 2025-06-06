@@ -1,0 +1,15 @@
+[package]
+name = "analysis"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+ast = { path = "../ast" }
+evm = { path = "../evm" }
+parser = { path = "../parser" }
+
+[dev-dependencies]
+lexer = { path = "../lexer" }

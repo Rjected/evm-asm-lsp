@@ -1,5 +1,5 @@
-use evm_asm_analysis::evaluate_constants;
-use evm_asm_parser::Parser;
+use analysis::evaluate_constants;
+use parser::Parser;
 
 fn main() {
     let source = r#"

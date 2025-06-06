@@ -25,7 +25,7 @@
     push 0x0d              ; "Not authorized" length
     push 0x24
     mstore
-    push 0x4e6f7420617574686f72697a6564  ; "Not authorized"
+    push14 0x4e6f7420617574686f72697a6564  ; "Not authorized"
     push 0x44
     mstore
     push 0x44

@@ -1,13 +1,16 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/evm-asm-ast",
-    "crates/evm-asm-lexer",
-    "crates/evm-asm-parser",
-    "crates/evm-asm-evm",
-    "crates/evm-asm-analysis",
-    "crates/evm-asm-lsp",
-    "crates/evm-asm-lsp-server", "crates/evm-asm-assembler", "crates/evm-asm-cli", "crates/evm-asm-disassembler",
+    "crates/ast",
+    "crates/lexer",
+    "crates/parser",
+    "crates/evm",
+    "crates/analysis",
+    "crates/lsp",
+    "crates/lsp-server",
+    "crates/assembler",
+    "crates/cli",
+    "crates/disassembler",
 ]
 
 [workspace.package]
