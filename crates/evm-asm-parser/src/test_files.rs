@@ -1,7 +1,7 @@
 //! Test parsing real .eas files
 
 #[cfg(test)]
-mod test_files {
+mod tests {
     use evm_asm_ast::Statement;
 
     use crate::Parser;
@@ -11,7 +11,7 @@ mod test_files {
         // Use the 4788asm.eas file from test_data as our example
         let source = include_str!("../test_data/4788asm.eas");
 
-        let parser = Parser::new(&source);
+        let parser = Parser::new(source);
         let result = parser.parse();
 
         match result {

@@ -37,7 +37,7 @@ impl EvmAsmLanguageServer {
         let stdin = tokio::io::stdin();
         let stdout = tokio::io::stdout();
 
-        let (service, socket) = LspService::new(|client| EvmAsmLanguageServer::new(client));
+        let (service, socket) = LspService::new(EvmAsmLanguageServer::new);
 
         Server::new(stdin, stdout, socket).serve(service).await;
     }
@@ -580,15 +580,15 @@ fn get_symbol_hover(
     }
 
     // Try without @ prefix for labels
-    if identifier.starts_with('@') {
-        if let Some(symbol) = symbols.get(&identifier[1..]) {
+    if let Some(identifier_without_at) = identifier.strip_prefix('@') {
+        if let Some(symbol) = symbols.get(identifier_without_at) {
             return Some(format_symbol_hover(symbol));
         }
     }
 
     // Try without % prefix for macros
-    if identifier.starts_with('%') {
-        if let Some(symbol) = symbols.get(&identifier[1..]) {
+    if let Some(identifier_without_percent) = identifier.strip_prefix('%') {
+        if let Some(symbol) = symbols.get(identifier_without_percent) {
             return Some(format_symbol_hover(symbol));
         }
     } else {
@@ -675,8 +675,8 @@ fn find_symbol_definition(
     }
 
     // Try without @ prefix for labels
-    if identifier.starts_with('@') {
-        if let Some(symbol) = symbols.get(&identifier[1..]) {
+    if let Some(identifier_without_at) = identifier.strip_prefix('@') {
+        if let Some(symbol) = symbols.get(identifier_without_at) {
             return create_location_from_symbol(symbol, uri, doc);
         }
         // Also try with dot after @
@@ -688,8 +688,8 @@ fn find_symbol_definition(
     }
 
     // Try without % prefix for macros
-    if identifier.starts_with('%') {
-        if let Some(symbol) = symbols.get(&identifier[1..]) {
+    if let Some(identifier_without_percent) = identifier.strip_prefix('%') {
+        if let Some(symbol) = symbols.get(identifier_without_percent) {
             return create_location_from_symbol(symbol, uri, doc);
         }
     } else {
@@ -773,16 +773,14 @@ fn normalize_symbol_name(
     }
 
     // Try without @ prefix
-    if identifier.starts_with('@') {
-        let without_at = &identifier[1..];
+    if let Some(without_at) = identifier.strip_prefix('@') {
         if symbols.contains_key(without_at) {
             return Some(without_at.to_string());
         }
     }
 
     // Try without % prefix
-    if identifier.starts_with('%') {
-        let without_percent = &identifier[1..];
+    if let Some(without_percent) = identifier.strip_prefix('%') {
         if symbols.contains_key(without_percent) {
             return Some(without_percent.to_string());
         }

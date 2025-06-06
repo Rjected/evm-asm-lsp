@@ -33,6 +33,7 @@ impl Value {
 }
 
 /// Evaluates constant expressions
+#[derive(Default)]
 pub struct ExpressionEvaluator {
     /// Map of constant names to their values
     constants: HashMap<String, Value>,
@@ -171,13 +172,13 @@ impl ExpressionEvaluator {
                                 l % r
                             }
                             BinaryOperator::Shl => {
-                                if r < 0 || r > 127 {
+                                if !(0..=127).contains(&r) {
                                     return None;
                                 }
                                 l.checked_shl(r as u32)?
                             }
                             BinaryOperator::Shr => {
-                                if r < 0 || r > 127 {
+                                if !(0..=127).contains(&r) {
                                     return None;
                                 }
                                 l.checked_shr(r as u32)?
@@ -198,12 +199,12 @@ impl ExpressionEvaluator {
                     ".selector" => {
                         // For now, just return unresolved
                         // In the future, we could compute the actual selector
-                        Some(Value::Unresolved(format!(".selector(...)")))
+                        Some(Value::Unresolved(".selector(...)".to_string()))
                     }
                     ".keccak256" => {
                         // For now, just return unresolved
                         // In the future, we could compute the actual hash
-                        Some(Value::Unresolved(format!(".keccak256(...)")))
+                        Some(Value::Unresolved(".keccak256(...)".to_string()))
                     }
                     _ => None,
                 }

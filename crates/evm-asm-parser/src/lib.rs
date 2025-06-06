@@ -2,6 +2,8 @@
 //!
 //! This module implements a recursive descent parser that converts tokens into an AST.
 
+use std::str::FromStr;
+
 use anyhow::{bail, Result};
 use evm_asm_ast::*;
 use evm_asm_evm::{is_opcode, Fork};
@@ -201,7 +203,7 @@ impl Parser {
 
         // Update target fork if this is a target pragma
         if pragma_type == "target" {
-            if let Some(fork) = Fork::from_str(&value) {
+            if let Ok(fork) = Fork::from_str(&value) {
                 self.target_fork = fork;
             }
         }

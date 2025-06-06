@@ -1,12 +1,5 @@
 //! Integration tests for the EVM ASM LSP
 
-use std::{
-    io::{BufRead, BufReader, Write},
-    process::{Command, Stdio},
-};
-
-use serde_json::json;
-
 #[test]
 fn test_lsp_hover() {
     // This is a simplified test - in practice you'd use a proper LSP test framework
@@ -29,7 +22,7 @@ fn test_lsp_hover() {
 
 #[test]
 fn test_diagnostics() {
-    let source = r#"
+    let _source = r#"
         jump @nonexistent  ; This should produce an error
         
         .dotted_label:

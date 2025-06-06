@@ -36,6 +36,7 @@ pub enum SymbolKind {
 pub type ScopeId = usize;
 
 /// Symbol table for tracking definitions and references
+#[derive(Default)]
 pub struct SymbolTable {
     symbols: HashMap<String, Symbol>,
     scopes: Vec<Scope>,
@@ -94,7 +95,7 @@ impl SymbolTable {
         }
 
         // Check if it's a global symbol (starts with uppercase)
-        let is_global = name.chars().next().map_or(false, |c| c.is_uppercase());
+        let is_global = name.chars().next().is_some_and(|c| c.is_uppercase());
 
         if is_global {
             // Check if already defined globally
@@ -127,14 +128,13 @@ impl SymbolTable {
     pub fn lookup_in_scope(&self, name: &str) -> Option<&Symbol> {
         let mut scope_id = Some(self.current_scope);
 
-        while let Some(id) = scope_id {
+        loop {
+            let id = scope_id?;
             if self.scopes[id].symbols.contains(name) {
                 return self.symbols.get(name);
             }
             scope_id = self.scopes[id].parent;
         }
-
-        None
     }
 }
 
@@ -569,26 +569,21 @@ fn extract_documentation_comment(statements: &[Statement], index: usize) -> Opti
     let mut i = index - 1;
 
     // Walk backwards collecting consecutive comment lines
-    loop {
-        match &statements[i] {
-            Statement::Comment(text) => {
-                // Only include comments that start with ;; (documentation comments)
-                // The lexer already strips one ;, so we check for ;;
-                let trimmed = text.trim_start();
-                if trimmed.starts_with(";;") {
-                    // Remove the ;; prefix and trim
-                    let doc_text = trimmed.trim_start_matches(';').trim();
-                    comments.push(doc_text.to_string());
-                } else if trimmed.starts_with(";") {
-                    // Single ; means two original semicolons - still a doc comment
-                    let doc_text = trimmed.trim_start_matches(';').trim();
-                    comments.push(doc_text.to_string());
-                } else {
-                    // Stop if we hit a non-documentation comment
-                    break;
-                }
-            }
-            _ => break, // Stop if we hit a non-comment
+    while let Statement::Comment(text) = &statements[i] {
+        // Only include comments that start with ;; (documentation comments)
+        // The lexer already strips one ;, so we check for ;;
+        let trimmed = text.trim_start();
+        if trimmed.starts_with(";;") {
+            // Remove the ;; prefix and trim
+            let doc_text = trimmed.trim_start_matches(';').trim();
+            comments.push(doc_text.to_string());
+        } else if trimmed.starts_with(";") {
+            // Single ; means two original semicolons - still a doc comment
+            let doc_text = trimmed.trim_start_matches(';').trim();
+            comments.push(doc_text.to_string());
+        } else {
+            // Stop if we hit a non-documentation comment
+            break;
         }
 
         if i == 0 {

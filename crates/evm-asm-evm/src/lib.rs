@@ -4,6 +4,7 @@
 //! and which forks they were introduced or removed in.
 
 use std::collections::HashMap;
+use std::str::FromStr;
 
 use once_cell::sync::Lazy;
 
@@ -55,27 +56,28 @@ pub enum Fork {
     Prague,
 }
 
-impl Fork {
-    /// Parse a fork name from a string
-    pub fn from_str(s: &str) -> Option<Self> {
+impl FromStr for Fork {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
-            "frontier" => Some(Fork::Frontier),
-            "homestead" => Some(Fork::Homestead),
-            "tangerine" | "tangerinewhistle" => Some(Fork::TangerineWhistle),
-            "spurious" | "spuriousdragon" => Some(Fork::SpuriousDragon),
-            "byzantium" => Some(Fork::Byzantium),
-            "constantinople" => Some(Fork::Constantinople),
-            "petersburg" => Some(Fork::Petersburg),
-            "istanbul" => Some(Fork::Istanbul),
-            "berlin" => Some(Fork::Berlin),
-            "london" => Some(Fork::London),
-            "arrow" | "arrowglacier" => Some(Fork::ArrowGlacier),
-            "gray" | "grayglacier" => Some(Fork::GrayGlacier),
-            "paris" | "merge" => Some(Fork::Paris),
-            "shanghai" => Some(Fork::Shanghai),
-            "cancun" => Some(Fork::Cancun),
-            "prague" => Some(Fork::Prague),
-            _ => None,
+            "frontier" => Ok(Fork::Frontier),
+            "homestead" => Ok(Fork::Homestead),
+            "tangerine" | "tangerinewhistle" => Ok(Fork::TangerineWhistle),
+            "spurious" | "spuriousdragon" => Ok(Fork::SpuriousDragon),
+            "byzantium" => Ok(Fork::Byzantium),
+            "constantinople" => Ok(Fork::Constantinople),
+            "petersburg" => Ok(Fork::Petersburg),
+            "istanbul" => Ok(Fork::Istanbul),
+            "berlin" => Ok(Fork::Berlin),
+            "london" => Ok(Fork::London),
+            "arrow" | "arrowglacier" => Ok(Fork::ArrowGlacier),
+            "gray" | "grayglacier" => Ok(Fork::GrayGlacier),
+            "paris" | "merge" => Ok(Fork::Paris),
+            "shanghai" => Ok(Fork::Shanghai),
+            "cancun" => Ok(Fork::Cancun),
+            "prague" => Ok(Fork::Prague),
+            _ => Err(()),
         }
     }
 }
@@ -161,7 +163,7 @@ pub static OPCODES: Lazy<HashMap<String, OpcodeInfo>> = Lazy::new(|| {
         opcodes.insert(
             format!("PUSH{}", i),
             OpcodeInfo {
-                opcode: 0x60 + (i - 1) as u8,
+                opcode: 0x60 + i - 1,
                 name: Box::leak(format!("PUSH{}", i).into_boxed_str()),
                 inputs: 0,
                 outputs: 1,
@@ -204,7 +206,7 @@ pub static OPCODES: Lazy<HashMap<String, OpcodeInfo>> = Lazy::new(|| {
         opcodes.insert(
             format!("DUP{}", i),
             OpcodeInfo {
-                opcode: 0x80 + (i - 1) as u8,
+                opcode: 0x80 + i - 1,
                 name: Box::leak(format!("DUP{}", i).into_boxed_str()),
                 inputs: i,
                 outputs: i + 1,
@@ -221,7 +223,7 @@ pub static OPCODES: Lazy<HashMap<String, OpcodeInfo>> = Lazy::new(|| {
         opcodes.insert(
             format!("SWAP{}", i),
             OpcodeInfo {
-                opcode: 0x90 + (i - 1) as u8,
+                opcode: 0x90 + i - 1,
                 name: Box::leak(format!("SWAP{}", i).into_boxed_str()),
                 inputs: i + 1,
                 outputs: i + 1,
@@ -1133,7 +1135,7 @@ pub fn get_opcode_info(name: &str) -> Option<&'static OpcodeInfo> {
 /// Check if an opcode is valid for a given fork
 pub fn is_opcode_valid_in_fork(name: &str, fork: Fork) -> bool {
     if let Some(info) = get_opcode_info(name) {
-        fork >= info.since && info.until.map_or(true, |until| fork < until)
+        fork >= info.since && info.until.is_none_or(|until| fork < until)
     } else {
         false
     }

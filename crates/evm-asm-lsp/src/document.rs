@@ -106,15 +106,13 @@ impl Document {
         let line_start = self.content.line_to_char(line_idx);
         let line = self.content.line(line_idx);
 
-        let mut char_offset = 0;
         let mut byte_offset = 0;
 
-        for ch in line.chars() {
+        for (char_offset, ch) in line.chars().enumerate() {
             if char_offset >= char_idx {
                 break;
             }
             byte_offset += ch.len_utf8();
-            char_offset += 1;
         }
 
         line_start + byte_offset
