@@ -8,6 +8,8 @@ pub mod context;
 pub mod error;
 pub mod passes;
 
+mod builtin;
+
 use std::path::Path;
 
 use analysis::{build_symbol_table, evaluate_constants};

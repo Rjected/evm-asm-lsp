@@ -2,6 +2,7 @@
 
 pub mod data;
 pub mod instruction;
+pub mod push_value;
 
 use ast::{Program, Statement};
 

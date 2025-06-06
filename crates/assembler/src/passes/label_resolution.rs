@@ -3,47 +3,52 @@
 use ast::{Expression, Program, Statement};
 use evm::get_opcode_info;
 
+use crate::codegen::push_value::PushValue;
 use crate::context::AssemblyContext;
 use crate::error::{AssemblerError, AssemblerResult};
 
 /// Resolve all label addresses in the program
 pub fn resolve_labels(program: &Program, ctx: &mut AssemblyContext) -> AssemblerResult<()> {
-    // First pass: calculate label addresses
-    let mut current_address = 0usize;
+    let mut current_offset = ctx.bytecode.len();
 
-    for stmt in &program.statements {
-        match stmt {
+    for statement in &program.statements {
+        match statement {
             Statement::Label(label) => {
-                ctx.set_label_address(label.name.clone(), current_address);
+                // Set the label's address
+                if label.name.starts_with('.') {
+                    // Dotted labels don't generate JUMPDEST
+                    ctx.set_label_address(label.name.clone(), current_offset);
+                } else {
+                    // Regular labels generate JUMPDEST
+                    ctx.set_label_address(label.name.clone(), current_offset);
+                    current_offset += 1; // JUMPDEST opcode
+                }
             }
             Statement::Instruction(inst) => {
                 // Calculate instruction size
-                let size = calculate_instruction_size(inst, ctx)?;
-                current_address += size;
+                let size = estimate_instruction_size(inst, ctx)?;
+                current_offset += size;
             }
             Statement::Data(data) => {
-                // Data affects the address by its length
-                current_address += data.len();
+                current_offset += data.len();
             }
-            _ => {
-                // Other statements don't affect addresses
-            }
+            _ => {} // Other statements don't affect addresses
         }
     }
 
     Ok(())
 }
 
-/// Calculate the size of an instruction in bytes
-fn calculate_instruction_size(
+/// Estimate the size of an instruction (including immediate data)
+fn estimate_instruction_size(
     inst: &ast::Instruction,
     ctx: &AssemblyContext,
 ) -> AssemblerResult<usize> {
     // Handle generic PUSH instruction
     if inst.opcode.to_uppercase() == "PUSH" {
         if let Some(arg) = &inst.argument {
-            let value = estimate_expression_value(arg, ctx)?;
-            let push_size = calculate_push_size(value);
+            let value = estimate_push_value(arg, ctx)?;
+            let push_size = value.byte_size();
             return Ok(1 + push_size); // opcode + data
         } else {
             return Err(AssemblerError::ExpressionEvalError(
@@ -73,6 +78,39 @@ fn calculate_instruction_size(
     }
 
     Ok(size)
+}
+
+/// Estimate the value of a PUSH expression (can handle large values)
+fn estimate_push_value(expr: &Expression, ctx: &AssemblyContext) -> AssemblerResult<PushValue> {
+    match expr {
+        Expression::Number(n) => {
+            // Try to parse as PushValue which handles large numbers
+            PushValue::from_str(n)
+        }
+        Expression::LabelRef(_) => {
+            // Labels can be at most the size of the bytecode
+            // Use a conservative estimate (3 bytes for addresses up to 16MB)
+            Ok(PushValue::Small(0xFFFFFF))
+        }
+        Expression::Identifier(name) => {
+            // Try to look up the value
+            if let Some(symbol) = ctx.symbols.lookup(name) {
+                if let Some(value_str) = &symbol.value {
+                    // Try to parse the value
+                    if let Ok(push_val) = PushValue::from_str(value_str) {
+                        return Ok(push_val);
+                    }
+                }
+            }
+            // Conservative estimate
+            Ok(PushValue::Small(0xFFFFFFFF))
+        }
+        Expression::BinaryOp { .. } => {
+            // Conservative estimate for complex expressions
+            Ok(PushValue::Small(0xFFFFFFFF))
+        }
+        _ => Ok(PushValue::Small(0xFFFFFFFF)),
+    }
 }
 
 /// Estimate the value of an expression (for determining PUSH sizes)
