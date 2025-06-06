@@ -1,5 +1,8 @@
 # EVM ASM Language Server
 
+[![CI](https://github.com/dan/evm-asm-lsp/workflows/CI/badge.svg)](https://github.com/dan/evm-asm-lsp/actions/workflows/ci.yml)
+[![Security Audit](https://github.com/dan/evm-asm-lsp/workflows/Security%20Audit/badge.svg)](https://github.com/dan/evm-asm-lsp/actions/workflows/security.yml)
+
 A Language Server Protocol (LSP) implementation for EVM Assembly using the [geas](https://github.com/fjl/geas) syntax.
 
 ## Features

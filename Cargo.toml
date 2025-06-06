@@ -2,7 +2,7 @@
 resolver = "2"
 members = [
     "crates/evm-asm-ast",
-    "crates/evm-asm-lexer", 
+    "crates/evm-asm-lexer",
     "crates/evm-asm-parser",
     "crates/evm-asm-evm",
     "crates/evm-asm-analysis",
@@ -13,12 +13,11 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-authors = ["Your Name <your.email@example.com>"]
+authors = ["Dan Cline"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/yourusername/evm-asm-lsp"
+repository = "https://github.com/rjected/evm-asm-lsp"
 
 [workspace.dependencies]
-# Common dependencies used across multiple crates
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 anyhow = "1.0"
