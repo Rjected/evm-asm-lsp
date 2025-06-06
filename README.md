@@ -1,4 +1,4 @@
-# EVM Assembly Language Server & Tools
+# evm-asm-lsp
 
 [![CI](https://github.com/rjected/evm-asm-lsp/workflows/CI/badge.svg)](https://github.com/rjected/evm-asm-lsp/actions/workflows/ci.yml)
 [![Security Audit](https://github.com/rjected/evm-asm-lsp/workflows/Security%20Audit/badge.svg)](https://github.com/rjected/evm-asm-lsp/actions/workflows/security.yml)
@@ -6,324 +6,195 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-A comprehensive Language Server Protocol (LSP) implementation and toolchain for EVM Assembly using the [geas](https://github.com/fjl/geas) syntax.
+Language Server Protocol implementation and assembler toolkit for EVM bytecode. Supports the [geas](https://github.com/fjl/geas) syntax for low-level EVM programming.
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
-# Install the LSP server and CLI tools
+# Install
 cargo install --path crates/lsp-server
 cargo install --path crates/cli
 
-# For Neovim users (with Tree-sitter support)
-./scripts/setup-nvim-treesitter.sh
-nvim -u config/nvim/init.lua examples/example.eas
+# Assemble
+evmasm assemble examples/example.eas
 
-# Test the assembler
-evmasm assemble examples/example.eas --print-labels
-
-# Disassemble bytecode
+# Disassemble  
 evmasm disassemble 0x600160020100 --pc
 ```
 
-## ✨ Features
+## Features
 
 ### Language Server
-- **🔍 Real-time Diagnostics**: Syntax errors, invalid opcodes, undefined labels
-- **💡 Intelligent Hover**: Opcode details, gas costs, stack effects, fork requirements
-- **🔤 Auto-completion**: Opcodes, directives, builtin functions with documentation
-- **🏷️ Symbol Navigation**: Go-to definition and find references for labels/macros
-- **📊 Semantic Analysis**: Validates opcodes against target EVM fork
-- **🧮 Constant Evaluation**: Automatically computes expression macro values
-- **🎨 Tree-sitter Integration**: Syntax highlighting, code folding, smart indentation
-- **📁 Document Symbols**: Navigate through labels, macros, and sections
+- Real-time diagnostics for syntax errors and invalid opcodes
+- Hover documentation with gas costs and stack effects
+- Go-to-definition and find-references for labels and macros
+- Auto-completion for opcodes, macros, and builtin functions
+- Fork-aware validation (shanghai, cancun, prague)
 
-### Assembler & Disassembler
-- **🔧 Full geas Compatibility**: Supports all geas syntax features
-- **📦 Include Support**: `#include` for source files, `#assemble` for bytecode embedding
-- **🏗️ Macro System**: Both expression macros (`#define FOO = 42`) and instruction macros
-- **🎯 Label Resolution**: Automatic address calculation with jump optimization
-- **🔄 Round-trip Support**: Assemble → Disassemble → Assemble preserves functionality
-- **🛠️ Multiple Output Formats**: Binary, hex, or hex-prefixed output
+### Assembler
+- Full geas compatibility including macros and includes
+- Expression evaluation and constant folding
+- Automatic jump label resolution
+- Multiple output formats (hex, binary, hex-prefixed)
 
-## 📂 Project Structure
+### Tree-sitter Grammar
+- Syntax highlighting for Neovim, Helix, and other Tree-sitter enabled editors
+- Semantic indentation and code folding
+- TextMate grammar for VS Code
 
-```
-evm-asm-lsp/
-├── crates/                    # Rust workspace
-│   ├── ast/                  # AST definitions
-│   ├── lexer/                # Tokenization (logos)
-│   ├── parser/               # Recursive descent parser
-│   ├── evm/                  # EVM opcode definitions
-│   ├── analysis/             # Semantic analysis & evaluation
-│   ├── assembler/            # Assembler implementation
-│   ├── disassembler/         # Disassembler implementation
-│   ├── cli/                  # CLI tools (evmasm)
-│   ├── lsp/                  # LSP implementation
-│   ├── lsp-server/           # LSP binary
-│   └── tree-sitter-evm-asm/  # Tree-sitter grammar
-├── config/                    # Editor configurations
-├── examples/                  # Example files
-├── scripts/                   # Setup utilities
-└── vscode-extension/          # VS Code extension
-```
+## Installation
 
-## 🛠️ Installation
+### Requirements
+- Rust 1.70.0 or later
+- Node.js (optional, for Tree-sitter)
 
 ### From Source
 ```bash
-# Clone the repository
 git clone https://github.com/rjected/evm-asm-lsp
 cd evm-asm-lsp
 
-# Install all tools
-cargo install --path crates/lsp-server  # LSP server
-cargo install --path crates/cli         # CLI assembler/disassembler
+# Install LSP server
+cargo install --path crates/lsp-server
+
+# Install CLI tools
+cargo install --path crates/cli
 ```
 
-### System Requirements
-- Rust 1.70.0 or later
-- For Tree-sitter support: Node.js (optional)
-
-## 📝 Editor Setup
+## Editor Setup
 
 ### Neovim
 
-#### With Tree-sitter (Recommended)
-```bash
-# Quick setup
-./scripts/setup-nvim-treesitter.sh
-nvim -u config/nvim/init.lua examples/example.eas
-
-# First time: Install the parser
-:TSInstall evm_asm
-```
-
-#### Manual Configuration
-Add to your Neovim config:
+Add to your config:
 ```lua
--- Register Tree-sitter parser
-local parser_config = require "nvim-treesitter.parsers".get_parser_configs()
-parser_config.evm_asm = {
-  install_info = {
-    url = "~/path/to/evm-asm-lsp/crates/tree-sitter-evm-asm",
-    files = {"src/parser.c"},
-  },
-  filetype = "evmasm",
-}
-
--- Configure LSP
+-- LSP setup
+local lspconfig = require('lspconfig')
 require('lspconfig.configs').evm_asm_lsp = {
   default_config = {
     cmd = { 'evm-asm-lsp' },
-    filetypes = { 'evmasm' },
-    root_dir = require('lspconfig.util').root_pattern('.git'),
+    filetypes = { 'evmasm', 'eas' },
+    root_dir = lspconfig.util.root_pattern('.git'),
   },
 }
-require('lspconfig').evm_asm_lsp.setup({})
+lspconfig.evm_asm_lsp.setup({})
+
+-- Tree-sitter setup (for syntax highlighting)
+local parser_config = require('nvim-treesitter.parsers').get_parser_configs()
+parser_config.evm_asm = {
+  install_info = {
+    url = '~/path/to/evm-asm-lsp/crates/tree-sitter-evm-asm',
+    files = {'src/parser.c'},
+  },
+  filetype = 'evmasm',
+}
+```
+
+Then install the parser:
+```vim
+:TSInstall evm_asm
 ```
 
 ### VS Code
+
 ```bash
 cd vscode-extension
 npm install
 npm run compile
-# Link for development
 ln -s $PWD ~/.vscode/extensions/evm-asm-lsp
 ```
 
 ### Helix
+
 ```bash
-# Add to ~/.config/helix/languages.toml
 cat config/helix/languages.toml >> ~/.config/helix/languages.toml
 hx --grammar build
 ```
 
-## 🔧 CLI Usage
+## Language Reference
 
-### Assembler
+### Basic Syntax
+
+```asm
+; Comments start with semicolon
+#pragma target "shanghai"      ; Set target EVM version
+
+; Labels
+main:                         ; Creates a JUMPDEST
+    push @main               ; Push label address
+    jump
+
+; Macros
+#define SLOT_OWNER = 0x00    ; Constants
+#define TRANSFER_SELECTOR = 0xa9059cbb
+
+#define %safe_add {          ; Instruction macro
+    dup2 add                 ; $1 + $2
+    dup1 swap2 gt           ; check overflow
+    jumpi @panic
+}
+
+; Builtin functions
+push .selector("transfer(address,uint256)")
+push .keccak256("Transfer(address,address,uint256)")
+```
+
+### CLI Usage
+
 ```bash
-# Basic assembly
-evmasm assemble input.eas
-
-# With options
+# Assemble with options
 evmasm assemble input.eas \
   --output bytecode.hex \
   --format hex-prefixed \
   --print-labels \
   --target shanghai
 
-# Include paths for #include directives
+# Include paths
 evmasm assemble main.eas -I ./lib -I ./includes
+
+# Disassemble with program counter
+evmasm disassemble bytecode.hex --pc --uppercase
 ```
 
-### Disassembler
+## Architecture
+
+The project follows a traditional compiler architecture:
+
+```
+Source → Lexer → Parser → Analysis → Assembler → Bytecode
+                    ↓
+                   LSP
+```
+
+Key components:
+- `lexer` - Tokenization using logos
+- `parser` - Recursive descent parser producing AST
+- `analysis` - Symbol resolution and validation  
+- `assembler` - Bytecode generation with label resolution
+- `lsp` - Language server implementation
+- `tree-sitter-evm-asm` - Incremental parsing for editors
+
+## Development
+
 ```bash
-# From hex string
-evmasm disassemble 0x600160020100
-
-# From file
-evmasm disassemble bytecode.hex --pc --blocks
-
-# With formatting options
-evmasm disassemble bytecode.bin \
-  --binary \
-  --uppercase \
-  --pc \
-  --output disasm.eas
-```
-
-## 📖 Supported Syntax
-
-### Instructions
-All EVM opcodes from Frontier through Prague, including:
-- Stack operations: `PUSH`, `POP`, `DUP`, `SWAP`
-- Arithmetic: `ADD`, `MUL`, `DIV`, `MOD`, `EXP`
-- Comparison: `LT`, `GT`, `EQ`, `ISZERO`
-- Bitwise: `AND`, `OR`, `XOR`, `NOT`, `SHL`, `SHR`
-- Memory/Storage: `MLOAD`, `MSTORE`, `SLOAD`, `SSTORE`, `TLOAD`, `TSTORE`, `MCOPY`
-- Control flow: `JUMP`, `JUMPI`, `JUMPDEST`
-- Environmental: `CALLER`, `CALLVALUE`, `CALLDATALOAD`, `BASEFEE`, `BLOBHASH`, `BLOBBASEFEE`
-- Contract interaction: `CREATE`, `CREATE2`, `CALL`, `DELEGATECALL`, `STATICCALL`
-
-### Directives
-```asm
-#pragma target "shanghai"      ; Set target EVM version
-#include "utils.eas"          ; Include source file
-#assemble "runtime.eas"       ; Assemble and embed bytecode
-```
-
-### Macros
-```asm
-; Expression macros (constants)
-#define OWNER_SLOT = 0
-#define FEE = 100
-#define MAX_FEE = FEE * 10
-
-; Instruction macros (code templates)
-#define %require_owner {
-    caller
-    push OWNER_SLOT
-    sload
-    eq
-    jumpi @ok
-    push 0
-    push 0
-    revert
-  ok:
-}
-
-; Parameterized macros
-#define %add_const(x) {
-    push $x
-    add
-}
-```
-
-### Labels
-```asm
-main:           ; Regular label (emits JUMPDEST)
-    push @end   ; Reference to label
-    jump
-
-.loop:          ; Dotted label (no JUMPDEST)
-    ; Used for internal macro labels
-    
-end:
-    stop
-```
-
-### Builtin Functions
-```asm
-push .selector("transfer(address,uint256)")  ; 4-byte selector
-push .keccak256("hello")                     ; Keccak hash
-push .topic("Transfer(address,address,uint256)")  ; Event topic
-```
-
-## 🧪 Example
-
-```asm
-; ERC20 Transfer Function
-#pragma target "shanghai"
-
-#define SELECTOR_TRANSFER = 0xa9059cbb
-#define %require(condition) {
-    $condition
-    jumpi @ok
-    push 0
-    push 0
-    revert
-  ok:
-}
-
-main:
-    ; Check selector
-    push 0
-    calldataload
-    push 0xe0
-    shr
-    push SELECTOR_TRANSFER
-    eq
-    %require()
-    
-    ; Load arguments
-    push 4
-    calldataload    ; recipient
-    push 36
-    calldataload    ; amount
-    
-    ; Transfer logic here...
-    
-    ; Return success
-    push 1
-    push 0
-    mstore
-    push 32
-    push 0
-    return
-```
-
-## 🔬 Development
-
-### Building
-```bash
-# Debug build
-cargo build
-
-# Release build
-cargo build --release
+# Build everything
+cargo build --workspace
 
 # Run tests
 cargo test --workspace
 
-# Run specific test
-cargo test -p parser test_parse_labels
+# Check code
+cargo clippy --workspace --lib --examples --tests
+
+# Run specific component tests
+cargo test -p parser
+cargo test -p assembler test_labels
 ```
 
-### Architecture
-The project uses a standard compiler architecture:
-1. **Lexer** → Tokens
-2. **Parser** → AST
-3. **Analysis** → Symbol table & validation
-4. **Assembler** → Bytecode generation
-5. **LSP** → Editor integration
+## Acknowledgments
 
-Each component is a separate crate for modularity and reusability.
+- [geas](https://github.com/fjl/geas) by Felix Lange - Reference implementation and syntax design
+- [Tower LSP](https://github.com/ebkalderon/tower-lsp) - Async LSP framework
+- [Tree-sitter](https://tree-sitter.github.io/) - Incremental parsing library
 
-## 🤝 Contributing
+## License
 
-Contributions are welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Write tests for new functionality
-4. Submit a pull request
-
-## 📄 License
-
-This project is dual-licensed under MIT OR Apache-2.0. See [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE) for details.
-
-## 🙏 Acknowledgments
-
-- [geas](https://github.com/fjl/geas) - Reference implementation and syntax
-- [Tower LSP](https://github.com/ebkalderon/tower-lsp) - LSP framework
-- [Tree-sitter](https://tree-sitter.github.io/) - Parsing and syntax highlighting
+Dual-licensed under MIT OR Apache-2.0
