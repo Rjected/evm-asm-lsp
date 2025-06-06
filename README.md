@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rjected/evm-asm-lsp/workflows/CI/badge.svg)](https://github.com/rjected/evm-asm-lsp/actions/workflows/ci.yml)
 [![Security Audit](https://github.com/rjected/evm-asm-lsp/workflows/Security%20Audit/badge.svg)](https://github.com/rjected/evm-asm-lsp/actions/workflows/security.yml)
-[![Tree-sitter](https://github.com/rjected/evm-asm-lsp/workflows/Tree-sitter%20CI/badge.svg)](https://github.com/rjected/evm-asm-lsp/actions/workflows/tree-sitter.yml)
+[![Tree-sitter](https://github.com/rjected/evm-asm-lsp/workflows/Tree-sitter%20Tests/badge.svg)](https://github.com/rjected/evm-asm-lsp/actions/workflows/tree-sitter.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
