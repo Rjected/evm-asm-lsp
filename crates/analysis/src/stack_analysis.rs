@@ -347,7 +347,7 @@ fn apply_opcode_effect(
     // Push outputs
     for i in 0..opcode_info.outputs {
         // Generate descriptive names for outputs
-        let output_name = match opcode_info.name.as_ref() {
+        let output_name = match opcode_info.name {
             "ADD" => "sum".to_string(),
             "MUL" => "product".to_string(),
             "SUB" => "difference".to_string(),
