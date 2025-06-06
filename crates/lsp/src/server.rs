@@ -587,13 +587,29 @@ fn find_instruction_at_position(statements: &[Statement], offset: usize) -> Opti
 
 /// Find an expression at the given position
 fn find_expression_at_position(statements: &[Statement], offset: usize) -> Option<&Expression> {
+    // We'll collect all expressions with their approximate positions
+    let mut best_match: Option<(&Expression, usize)> = None;
+
     for stmt in statements {
         match stmt {
             Statement::Instruction(inst) => {
                 // Check if the instruction has an argument expression
                 if let Some(expr) = &inst.argument {
-                    if let Some(found) = find_expression_in_expr(expr, offset) {
-                        return Some(found);
+                    // Since we don't have exact spans for expressions, we'll use
+                    // a heuristic: if the offset is after the instruction start
+                    // and this instruction contains a builtin function, consider it
+                    if offset >= inst.span.start {
+                        if let Some(found) = find_expression_in_expr(expr, offset) {
+                            // Update best match if this instruction is closer to the offset
+                            match best_match {
+                                None => best_match = Some((found, inst.span.start)),
+                                Some((_, best_start)) => {
+                                    if inst.span.start > best_start && inst.span.start <= offset {
+                                        best_match = Some((found, inst.span.start));
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -620,37 +636,33 @@ fn find_expression_at_position(statements: &[Statement], offset: usize) -> Optio
             _ => {}
         }
     }
-    None
+
+    // Return the best match we found
+    best_match.map(|(expr, _)| expr)
 }
 
-/// Find an expression within an expression tree
+/// Find a builtin function expression within an expression tree
 fn find_expression_in_expr(expr: &Expression, _offset: usize) -> Option<&Expression> {
     match expr {
-        Expression::FunctionCall { name, args } => {
+        Expression::FunctionCall { name, .. } => {
             // Check if we're hovering over a builtin function
             if name.starts_with('.') {
-                // For now, assume the entire function call is the hover target
-                // In a more sophisticated implementation, we'd track spans for each expression
+                // Return this builtin function expression
                 return Some(expr);
             }
-            // Check arguments
-            for arg in args {
-                if let Some(found) = find_expression_in_expr(arg, _offset) {
-                    return Some(found);
-                }
-            }
+            // Don't check arguments of non-builtin functions
+            None
         }
         Expression::BinaryOp { left, right, .. } => {
+            // Check left side first
             if let Some(found) = find_expression_in_expr(left, _offset) {
                 return Some(found);
             }
-            if let Some(found) = find_expression_in_expr(right, _offset) {
-                return Some(found);
-            }
+            // Then check right side
+            find_expression_in_expr(right, _offset)
         }
-        _ => {}
+        _ => None,
     }
-    None
 }
 
 /// Evaluate an expression for hover information
