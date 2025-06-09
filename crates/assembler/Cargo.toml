@@ -14,7 +14,7 @@ analysis = { path = "../analysis" }
 evm = { path = "../evm" }
 
 anyhow = "1.0"
-thiserror = "1.0"
+thiserror = "2.0"
 hex = "0.4"
 alloy-primitives = "0.8"
 

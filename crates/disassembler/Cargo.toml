@@ -9,4 +9,4 @@ repository.workspace = true
 [dependencies]
 evm = { path = "../evm" }
 hex = "0.4"
-thiserror = "1.0"
+thiserror = "2.0"
